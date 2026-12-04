@@ -1,0 +1,73 @@
+import { $inputRule, $node, $remark } from '@milkdown/kit/utils'
+import { InputRule } from '@milkdown/kit/prose/inputrules'
+import type { MarkdownNode } from '@milkdown/kit/transformer'
+import wikiLinkPlugin from 'remark-wiki-link'
+
+const wikiSyntax = $remark('asterWikiSyntax', () => wikiLinkPlugin, { aliasDivider: '|' })
+
+const wikiLink = $node('asterWikiLink', () => ({
+  group: 'inline', inline: true, atom: true,
+  attrs: { target: {}, alias: {} },
+  toDOM: ({ attrs }) => ['a', { 'data-wiki': attrs.target, href: '#', title: attrs.target }, attrs.alias],
+  parseDOM: [{ tag: 'a[data-wiki]', getAttrs: el => ({ target: el.dataset.wiki, alias: el.textContent }) }],
+  parseMarkdown: {
+    match: node => node.type === 'wikiLink',
+    runner: (state, node, type) => state.addNode(type, { target: node.value, alias: (node.data as { alias?: string } | undefined)?.alias || node.value }),
+  },
+  toMarkdown: {
+    match: node => node.type.name === 'asterWikiLink',
+    runner: (state, node) => state.addNode('wikiLink', undefined, node.attrs.target, { data: { alias: node.attrs.alias } }),
+  },
+}))
+
+const completeLink = $inputRule(ctx => new InputRule(/(?<!\\)\[\[([^\[\]|\n]+)(?:\|([^\[\]|\n]+))?\]\]$/, (state, match, from, to) => {
+  if (state.selection.$from.marks().some(mark => mark.type.spec.code)) return null
+  return state.tr.replaceWith(from, to, wikiLink.type(ctx).create({ target: match[1], alias: match[2] || match[1] }))
+}))
+
+// Keep the marker in the file and the note's title and list editable in the document.
+const calloutSyntax = $remark('asterCalloutSyntax', () => function () {
+  const data = this.data()
+  const extensions = data.toMarkdownExtensions ??= []
+  extensions.push({ handlers: { asterMarker: (node: { value: string }) => node.value } } as typeof extensions[number])
+  function transform(node: MarkdownNode) {
+    const paragraph = node.children?.[0]
+    const lead = paragraph?.children?.[0]
+    if (node.type === 'blockquote' && paragraph?.type === 'paragraph' && lead?.type === 'text') {
+      const text = String(lead.value)
+      const marker = /^\[!(note|flow)\](?=\s|$)/i.exec(text)
+      if (marker) {
+        node.type = 'asterCallout'
+        node.marker = marker[0]
+        lead.value = text.slice(marker[0].length)
+        if (!lead.value) paragraph.children!.shift()
+      }
+    }
+    node.children?.forEach(transform)
+  }
+  return tree => { transform(tree as unknown as MarkdownNode) }
+})
+
+const callout = $node('asterCallout', () => ({
+  group: 'block', content: 'paragraph block*', defining: true,
+  attrs: { marker: { default: '[!NOTE]' } },
+  toDOM: ({ attrs }) => ['aside', { 'data-callout': attrs.marker.slice(2, -1).toLowerCase(), 'data-marker': attrs.marker }, 0],
+  parseDOM: [{ tag: 'aside[data-marker]', getAttrs: el => ({ marker: el.dataset.marker }) }],
+  parseMarkdown: {
+    match: node => node.type === 'asterCallout',
+    runner: (state, node, type) => state.openNode(type, { marker: node.marker }).next(node.children!).closeNode(),
+  },
+  toMarkdown: {
+    match: node => node.type.name === 'asterCallout',
+    runner: (state, node) => {
+      state.openNode('blockquote').openNode('paragraph').addNode('asterMarker', undefined, node.attrs.marker)
+      const first = node.firstChild!
+      if (first.textContent && !/^\s/.test(first.textContent)) state.addNode('text', undefined, ' ')
+      state.next(first.content).closeNode()
+      node.forEach((child, _, index) => { if (index > 0) state.next(child) })
+      state.closeNode()
+    },
+  },
+}))
+
+export const wikiPlugins = [...wikiSyntax, wikiLink, completeLink, ...calloutSyntax, callout]
