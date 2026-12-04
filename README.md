@@ -13,17 +13,15 @@ Aster 是一个以 Markdown 文件为存储的个人 LLM Wiki。浏览器用来�
 
 ## 安装到 Linux 内网服务器
 
-在解压目录中执行下面的命令。把最后一行示例中的 IP 换成服务器自己的局域网地址。
+用平时管理笔记的账号，在解压目录中启动 Aster。把示例 IP 换成服务器自己的局域网地址。
 
 ```sh
-sudo install -m 0755 aster /usr/local/bin/aster
-sudo install -d -m 0750 -o "$(id -u)" -g "$(id -g)" /srv/aster
-aster -vault /srv/aster/vault -addr 192.168.1.10:8787
+./aster -addr 192.168.1.10:8787
 ```
 
 在同一局域网的电脑上打开该地址。服务默认监听本机，绑定局域网地址后，同网段可访问此服务的设备都可以读写可编辑笔记。退出可按 Ctrl+C。
 
-`-vault` 可指向已有知识库，Aster 会直接打开里面的文章。自己的文章可以放在单独的私有 Git 仓库中，仓库根目录就是 `-vault` 指向的目录。Pi 和 Codex 也使用这个路径。
+服务器上的默认知识库同样是 `~/Aster/vault`。可以把这个目录作为私有 Git 仓库，让 Pi 和 Codex 在里面维护文章。如果文章已经放在别处，启动时用 `-vault` 指向已有目录即可。
 
 ## 开发与发布
 
