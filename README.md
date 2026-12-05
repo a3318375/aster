@@ -23,9 +23,46 @@ Aster 是一个以 Markdown 文件为存储的个人 LLM Wiki。浏览器用来�
 
 服务器上的默认知识库同样是 `~/Aster/vault`。可以把这个目录作为私有 Git 仓库，让 Pi 和 Codex 在里面维护文章。如果文章已经放在别处，启动时用 `-vault` 指向已有目录即可。
 
+## 项目档案
+
+在侧栏打开「项目档案」（直达地址为服务地址加 `/#projects`）。每个项目文件夹登记一次，可以填写项目简介和关联的 Wiki 路径，例如 `wiki/projects/my-app.md`。关联也可以只填目录名，例如 `wiki/projects/my-app`。档案只保存这个引用，填写时无需打开知识库。在 Wiki 中引用档案时可直接复制该项目的网页地址。
+
+首页列出项目简介、会话数、消息数和最近归档时间。打开项目可查看会话，点进会话可按顺序阅读，或切换到「原始记录」查看工具调用、分支信息和其余事件。每页最多 40 条。项目概览和会话列表只查询元数据。
+
+数据库默认位于 `~/Aster/projects.sqlite3`，独立于 Markdown 知识库。用 `-archive-db` 可指定其他位置。可选的 `-projects-dir /path/to/projects` 启用「从目录登记」，点击时把直接子目录登记为项目，跳过隐藏目录和符号链接。也可以只登记自己选定的项目路径。
+
+### 手动归档
+
+在网页打开项目，点击「归档会话」，选择 Pi 或 Codex 原生 JSONL 文件。网页单个文件最大 128 MiB。服务器上的文件可用同一个可执行程序直接归档，包括超过网页上传上限的文件。下面的两个路径分别换成实际的项目目录和会话文件。
+
+```sh
+aster archive -project /path/to/projects/my-app /path/to/session.jsonl
+```
+
+命令首次导入时按文件夹登记项目。服务使用自定义数据库时，给命令传入相同的 `-archive-db`。命令与网页都从文件头读取 Agent 和会话 ID。重复导入同一份快照可安全重试，追加后的会话只补新增记录。遇到内容分叉、较短的快照或无效 JSON，整次导入回滚。所有导入都由人或 Agent 显式发起。
+
+其他 Agent 可使用通用 JSONL 格式，每行一个 JSON 对象。未知事件和消息的扩展字段也随原始记录保存。
+
+```jsonl
+{"type":"aster_session","agent":"my-agent","id":"session-001","title":"项目交接","timestamp":"2026-01-01T09:00:00Z"}
+{"type":"message","role":"user","content":"这次改了什么？"}
+{"type":"message","role":"assistant","content":"已将导入改为事务写入。"}
+```
+
+交接时也可以直接用 SQLite 查询，绑定 `:folder`、`:agent` 和 `:session_id` 即可逐条取得这次会话的完整 JSON。
+
+```sql
+SELECT r.seq, r.raw
+FROM projects AS p
+JOIN sessions AS s ON s.project_id = p.id
+JOIN records AS r ON r.session_key = s.id
+WHERE p.folder = :folder AND s.agent = :agent AND s.session_id = :session_id
+ORDER BY r.seq;
+```
+
 ## 开发与发布
 
-修改源码时需要 Node.js 22.12+、npm 和 Go 1.25+。`make build` 生成 `bin/aster`，`make run` 使用项目下的 `vault/` 作为开发库。开发前端时运行 `npm ci`，分别启动 `go run . -vault ./vault` 和 `npm run dev`。Vite 将 API 请求代理到本机 8787 端口。
+修改源码时需要 Node.js 22.12+、npm 和 Go 1.26+。`make build` 生成 `bin/aster`，`make run` 使用项目下的 `vault/` 和 `bin/dev-projects.sqlite3` 作为开发数据。开发前端时运行 `npm ci`，分别启动 `go run . -vault ./vault -archive-db ./bin/dev-projects.sqlite3` 和 `npm run dev`。Vite 将 API 请求代理到本机 8787 端口。
 
 推送 `v1.2.3` 形式的 Git 标签会触发 Release 工作流，生成 Windows、macOS、Linux 的 x64 和 arm64 压缩包及 SHA256SUMS。维护者也可以在安装了 Python 3.11+ 的构建机上运行 `make release VERSION=v1.2.3`，成品在 `releases/v1.2.3/`。发行包只包含程序、说明和许可证，首次运行的通用内容来自 `internal/wiki/starter/`。
 
@@ -48,6 +85,7 @@ Aster 是一个以 Markdown 文件为存储的个人 LLM Wiki。浏览器用来�
 ## 代码入口
 
 - `main.go` 提供 HTTP API 和嵌入的静态页面。
+- `internal/archive/` 管理 SQLite 项目、会话和原始记录，处理手动导入与分页查询。
 - `internal/wiki/` 读取 Markdown、解析标题和双链、处理版本校验与原子替换。
 - `web/src/` 实现工作区、Milkdown 编辑器、CodeMirror 源码兼容视图、react-markdown 阅读器、react-force-graph-3d 完整星图及 Cytoscape.js 局部星图。界面使用 shadcn/ui、Tailwind CSS 和 Lucide 图标。
 

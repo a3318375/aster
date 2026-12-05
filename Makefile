@@ -6,7 +6,7 @@ build:
 	go build -o bin/aster .
 
 run: build
-	./bin/aster -vault ./vault
+	./bin/aster -vault ./vault -archive-db ./bin/dev-projects.sqlite3
 
 test:
 	go test ./...

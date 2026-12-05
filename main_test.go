@@ -34,7 +34,7 @@ func TestSharedVault(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	app := handlers(&wiki.Store{Root: root})
+	app := handlers(&wiki.Store{Root: root}, nil)
 	call := func(method, url string, input any, want int) []byte {
 		t.Helper()
 		body, err := json.Marshal(input)

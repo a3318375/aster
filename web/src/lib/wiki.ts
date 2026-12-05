@@ -36,7 +36,14 @@ export const startNote = 'wiki/index.md'
 export const fileName = (path: string) => path.split('/').pop()!.replace(/\.md$/i, '')
 export const category = (n: Note) => n.readOnly ? '原始资料' : n.path.split('/').at(-2) || '知识库'
 export const noteHref = (path: string) => '#note=' + encodeURIComponent(path)
+export const isArchivePage = (path: string) => /^projects(?:\/[1-9]\d*){0,2}$/.test(path)
+export function pageHref(path: string) {
+  if (isArchivePage(path) || path === 'graph') return '#' + path
+  return path ? noteHref(path) : location.pathname + location.search
+}
 export function locationPage() {
+  const route = location.hash.slice(1)
+  if (isArchivePage(route)) return route
   if (location.hash === '#graph') return 'graph'
   return new URLSearchParams(location.hash.slice(1)).get('note') || ''
 }

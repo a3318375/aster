@@ -6,3 +6,6 @@ web/dist/*
 /vault/
 /releases/
 /AGENTS.md
+
+*.sqlite3
+*.sqlite3-*

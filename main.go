@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"aster/internal/archive"
 	"aster/internal/wiki"
 )
 
@@ -44,8 +45,11 @@ func fail(w http.ResponseWriter, err error) {
 	}
 	respond(w, status, map[string]string{"error": message})
 }
-func handlers(store *wiki.Store) http.Handler {
+func handlers(store *wiki.Store, projects *archive.Store) http.Handler {
 	mux := http.NewServeMux()
+	if projects != nil {
+		projects.Register(mux)
+	}
 	mux.HandleFunc("GET /api/notes", func(w http.ResponseWriter, r *http.Request) {
 		notes, err := store.Index()
 		if err != nil {
@@ -133,7 +137,15 @@ func handlers(store *wiki.Store) http.Handler {
 var version = "dev"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "archive" {
+		if err := importCommand(os.Args[2:], os.Stdout); err != nil && !errors.Is(err, flag.ErrHelp) {
+			log.Fatal(err)
+		}
+		return
+	}
 	dir := flag.String("vault", "", "Markdown 知识库目录（默认用户主目录下的 Aster/vault）")
+	archiveDB := flag.String("archive-db", "", "项目档案 SQLite 文件（默认 ~/Aster/projects.sqlite3）")
+	projectsDir := flag.String("projects-dir", "", "手动登记时使用的项目父目录")
 	showVersion := flag.Bool("version", false, "显示版本")
 	addr := flag.String("addr", "127.0.0.1:8787", "HTTP 监听地址")
 	flag.Parse()
@@ -141,12 +153,17 @@ func main() {
 		fmt.Println("Aster", version)
 		return
 	}
-	if *dir == "" {
+	if *dir == "" || *archiveDB == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			log.Fatal(err)
 		}
-		*dir = filepath.Join(home, "Aster", "vault")
+		if *dir == "" {
+			*dir = filepath.Join(home, "Aster", "vault")
+		}
+		if *archiveDB == "" {
+			*archiveDB = defaultArchiveDB(home)
+		}
 	}
 	absolute, err := filepath.Abs(*dir)
 	if err != nil {
@@ -157,7 +174,12 @@ func main() {
 		log.Fatal(err)
 	}
 	defer root.Close()
+	projects, err := archive.Open(*archiveDB, *projectsDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer projects.DB.Close()
 	log.Printf("Aster http://%s  vault=%s", *addr, absolute)
-	server := &http.Server{Addr: *addr, Handler: handlers(&wiki.Store{Root: root}), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Addr: *addr, Handler: handlers(&wiki.Store{Root: root}, projects), ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServe())
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ComponentProps } from 'react'
-import { BookOpen, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileText, Folder, FolderOpen, FolderPlus, FilePlus2, Trash2, LockKeyhole, Network, Plus, ScrollText } from 'lucide-react'
+import { Archive, BookOpen, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileText, Folder, FolderOpen, FolderPlus, FilePlus2, Trash2, LockKeyhole, Network, Plus, ScrollText } from 'lucide-react'
 import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 import { Button } from './ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
@@ -8,7 +8,7 @@ import {
   SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarSeparator, SidebarTrigger,
 } from './ui/sidebar'
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from './ui/context-menu'
-import { fileName, isReadOnlyPath, parentFolder, type Note, type TreeEntry } from '@/lib/wiki'
+import { fileName, isArchivePage, isReadOnlyPath, parentFolder, type Note, type TreeEntry } from '@/lib/wiki'
 
 const ScrollableSidebarContent = motion.create(SidebarContent)
 const slide = { type: 'spring', stiffness: 540, damping: 44, mass: 0.75 } as const
@@ -49,11 +49,13 @@ type Props = {
 }
 
 export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, onNewFolder, onDelete }: Props) {
+  const archive = isArchivePage(page)
   const tree = useMemo(() => buildTree(notes, folders), [notes, folders])
   const layoutGroup = useId()
   const [hovered, setHovered] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(new Set(['wiki']))
   useEffect(() => {
+    if (isArchivePage(page)) return
     const parents = page.split('/').slice(0, -1)
     if (parents.length) setExpanded(old => new Set([...old, ...parents.map((_, i) => parents.slice(0, i + 1).join('/'))]))
   }, [page])
@@ -115,14 +117,15 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
   }
   return <Sidebar aria-label="知识库导航" className="top-12 h-[calc(100dvh-3rem)]">
     <SidebarHeader className="flex-row items-center px-3 pt-4 pb-1">
-      <Button className="flex-1 justify-start" variant="outline" onClick={() => onNew()}><Plus/>新建笔记</Button>
+      {archive ? <Button className="flex-1 justify-start" variant="outline" onClick={() => onNavigate('')}><BookOpen/>返回知识库</Button> : <Button className="flex-1 justify-start" variant="outline" onClick={() => onNew()}><Plus/>新建笔记</Button>}
       <SidebarTrigger className="size-8 md:hidden" aria-label="收起目录" title="收起目录"/>
     </SidebarHeader>
     <ScrollableSidebarContent layoutScroll className="min-w-0 overflow-x-hidden overflow-y-auto">
       <SidebarGroup className="px-3 py-0"><SidebarMenu>
+        <SidebarMenuItem><SidebarMenuButton isActive={archive} onClick={() => onNavigate('projects')}><Archive/>项目档案</SidebarMenuButton></SidebarMenuItem>
         <SidebarMenuItem><SidebarMenuButton isActive={page === 'graph'} onClick={() => onNavigate('graph')}><Network/>知识星图</SidebarMenuButton></SidebarMenuItem>
       </SidebarMenu></SidebarGroup>
-      <SidebarSeparator className="data-[orientation=horizontal]:w-auto"/>
+      {!archive && <><SidebarSeparator className="data-[orientation=horizontal]:w-auto"/>
       <ContextMenu onOpenChange={setMenuOpen}><ContextMenuTrigger asChild>
       <SidebarGroup className="flex-1 px-3 pt-0" onContextMenuCapture={event => targetAt(event.target)}
         onPointerDownCapture={event => { if (event.pointerType !== 'mouse' || event.button === 2) targetAt(event.target) }}
@@ -152,7 +155,7 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
             </>}
           </>}
         </ContextMenuContent>
-      </ContextMenu>
+      </ContextMenu></>}
     </ScrollableSidebarContent>
   </Sidebar>
 }

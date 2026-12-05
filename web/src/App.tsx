@@ -14,7 +14,7 @@ import { Separator } from './components/ui/separator'
 import { Inspector } from './components/Inspector'
 import { Button } from './components/ui/button'
 import { Kbd } from './components/ui/kbd'
-import { api, containsPath, parentFolder, type TreeEntry, type VaultTree, errorText, fileName, locationPage, noteHref, startNote, writeNote, type Heading, type Note } from './lib/wiki'
+import { api, containsPath, parentFolder, type TreeEntry, type VaultTree, errorText, fileName, locationPage, isArchivePage, pageHref, noteHref, startNote, writeNote, type Heading, type Note } from './lib/wiki'
 
 const wideViewport = matchMedia('(min-width: 1280px)')
 function subscribeWide(callback: () => void) {
@@ -22,6 +22,7 @@ function subscribeWide(callback: () => void) {
   return () => wideViewport.removeEventListener('change', callback)
 }
 const RichNote = lazy(() => import('./components/RichNote'))
+const ProjectArchive = lazy(() => import('./components/ProjectArchive'))
 const NoteDialog = lazy(() => import('./components/NoteDialog'))
 
 export function App() {
@@ -36,6 +37,7 @@ function Workspace() {
   const [loaded, setLoaded] = useState(false)
   const [listError, setListError] = useState('')
   const [current, setPage] = useState(locationPage)
+  const archive = isArchivePage(current)
   const { open, isMobile, setOpenMobile } = useSidebar()
   const wide = useSyncExternalStore(subscribeWide, () => wideViewport.matches)
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
@@ -80,12 +82,13 @@ function Workspace() {
     } catch (e) { if (id === requestID.current) setListError(errorText(e)) }
   }, [])
   useEffect(() => {
+    if (archive) return
     void refresh()
     const onFocus = () => { if (!document.hidden) void refresh() }
     const timer = window.setInterval(onFocus, 12000)
     window.addEventListener('focus', onFocus)
     return () => { window.clearInterval(timer); window.removeEventListener('focus', onFocus) }
-  }, [refresh])
+  }, [refresh, archive])
   const { doc, dirty, saving, error: docError, change, flush, reload } = useNoteDocument(current, liveNote, refresh)
   const note = liveNote || ((dirty || saving) ? doc?.note : undefined)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -108,7 +111,7 @@ function Workspace() {
       return
     }
     if (!await flush() || id !== navigationID.current) return
-    history.pushState(null, '', path === 'graph' ? '#graph' : noteHref(path) + (section ? '&section=' + encodeURIComponent(section) : ''))
+    history.pushState(null, '', pageHref(path) + (section ? '&section=' + encodeURIComponent(section) : ''))
     switchPage(path, section)
   }
   const onBack = useRef(() => {})
@@ -119,18 +122,18 @@ function Workspace() {
     const saved = await flush()
     if (id !== navigationID.current) return
     if (saved) switchPage(target, section)
-    else history.pushState(null, '', current === 'graph' ? '#graph' : noteHref(current))
+    else history.pushState(null, '', pageHref(current))
   }
   useEffect(() => {
     const hash = () => onBack.current()
     const keys = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && !event.defaultPrevented) { event.preventDefault(); void flush() }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setOpenMobile(false); setContextOpen(false); setDialog({ kind: 'search', name: '' }) }
+      if (!archive && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setOpenMobile(false); setContextOpen(false); setDialog({ kind: 'search', name: '' }) }
     }
     window.addEventListener('hashchange', hash)
     window.addEventListener('keydown', keys)
     return () => { window.removeEventListener('hashchange', hash); window.removeEventListener('keydown', keys) }
-  }, [flush])
+  }, [flush, archive])
   const headings = useMemo(() => headingsFor(doc?.text || ''), [doc?.text])
   function jump(h: Heading) {
     document.getElementById(h.id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
@@ -188,9 +191,9 @@ function Workspace() {
   const graph = current === 'graph'
   const missingDraft = dirty && !liveNote
   const activeDocError = missingDraft ? '原笔记已移动或删除。草稿保留在这里，可以下载 Markdown 副本。' : docError || listError
-  const title = graph ? '知识星图' : (note?.title || fileName(current))
+  const title = archive ? '项目档案' : graph ? '知识星图' : (note?.title || fileName(current))
   useEffect(() => { document.title = (title ? title + ' · ' : '') + 'Aster' }, [title])
-  const inspector = note && doc && <Inspector notes={notes} note={note} headings={headings}
+  const inspector = !archive && note && doc && <Inspector notes={notes} note={note} headings={headings}
     active={activeHeading} navigate={navigate} jump={jump}/>
 
   const contextExpanded = wide ? docked : contextOpen
@@ -206,11 +209,11 @@ function Workspace() {
         <span className="text-lg font-semibold tracking-tight">Aster</span></div>
       <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-5"/>
       <SidebarTrigger aria-label={open && !isMobile ? '收起目录' : '打开目录'} title={open && !isMobile ? '收起目录' : '打开目录'} className="size-8 text-muted-foreground"/>
-      <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:inline-flex"><Library className="size-4"/>个人知识库</span>
-      <Button variant="outline" size="sm" aria-label="搜索笔记" className="ml-auto gap-2 text-muted-foreground" onClick={() => {
+      <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:inline-flex"><Library className="size-4"/>{archive ? '项目档案' : '个人知识库'}</span>
+      {archive ? <span className="ml-auto"/> : <Button variant="outline" size="sm" aria-label="搜索笔记" className="ml-auto gap-2 text-muted-foreground" onClick={() => {
         setOpenMobile(false); setContextOpen(false); setDialog({ kind: 'search', name: '' })
       }}><Search/><span className="hidden sm:inline">搜索笔记</span>
-        <Kbd className="ml-3 hidden sm:inline-flex">{/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'} K</Kbd></Button>
+        <Kbd className="ml-3 hidden sm:inline-flex">{/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'} K</Kbd></Button>}
       <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={dark ? '切换到日间主题' : '切换到夜间主题'}
         title={dark ? '切换到日间主题' : '切换到夜间主题'}>{dark ? <Sun/> : <Moon/>}</Button>
       {inspector && (wide ? contextButton : <Sheet modal={isMobile} open={contextOpen} onOpenChange={setContextOpen}>
@@ -230,6 +233,7 @@ function Workspace() {
         onNew={dir => openTreeForm('new', dir ?? (folders.includes('灵感') ? '灵感' : undefined))} onNewFolder={dir => openTreeForm('folder', dir)}
         onDelete={entry => { setOpenMobile(false); setDeleting(entry) }}/>
       <SidebarInset className="min-h-0 min-w-0">
+        {archive ? <Suspense fallback={<div className="state">正在打开项目档案…</div>}><ProjectArchive key={current} route={current} navigate={navigate}/></Suspense> : <>
         {activeDocError && <Alert variant="destructive" className="flex items-center gap-3 rounded-none">
           <CircleAlert/><AlertDescription className="flex-1">{activeDocError}</AlertDescription>
           {missingDraft && doc && <Button variant="outline" size="sm" onClick={() => {
@@ -274,7 +278,7 @@ function Workspace() {
           <span>{listError ? '连接异常' : loaded ? '知识库已连接' : '连接中'}</span><Separator orientation="vertical"/>
           <span><FolderClosed/>{notes.length} 篇笔记</span><span className="status-edges"><GitFork/>{edges} 条链接</span>
           <div className="flex-1"/>{!graph && doc && note && !note.readOnly && <span role="status">{dirty ? <PencilLine/> : <CheckCheck/>}{saving ? '保存中' : dirty ? docError ? '保存失败' : '待保存' : '已保存'}</span>}
-        </footer>
+        </footer></>}
       </SidebarInset>
     </div>
     {dialog && <Suspense fallback={null}><NoteDialog kind={dialog.kind} initial={dialog.name}

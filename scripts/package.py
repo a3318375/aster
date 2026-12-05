@@ -1,5 +1,6 @@
 """Build Aster's standalone release archives on a Linux/macOS build host."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -24,9 +25,16 @@ licenses = {
     "licenses/shadcn.txt": "shadcn.txt",
 }
 goroot = subprocess.check_output(["go", "env", "GOROOT"], text=True).strip()
-goldmark = subprocess.check_output(["go", "list", "-m", "-f", "{{.Dir}}", "github.com/yuin/goldmark"], text=True).strip()
 licenses[Path(goroot) / "LICENSE"] = "go.txt"
-licenses[Path(goldmark) / "LICENSE"] = "goldmark.txt"
+modules = json.loads(subprocess.check_output(["go", "mod", "edit", "-json"]))["Require"]
+for module in modules:
+    spec = module["Path"] + "@" + module["Version"]
+    info = json.loads(subprocess.check_output(["go", "mod", "download", "-json", spec]))
+    notices = sorted(Path(info["Dir"]).glob("LICENSE*"))
+    if not notices:
+        raise RuntimeError(f"Missing license for {spec}")
+    for notice in notices:
+        licenses[notice] = module["Path"].replace("/", "-") + "-" + notice.name
 checksums = []
 with tempfile.TemporaryDirectory(dir=output) as tmp:
     stage = Path(tmp)
