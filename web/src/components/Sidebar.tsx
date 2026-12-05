@@ -55,10 +55,10 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
   const [hovered, setHovered] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(new Set(['wiki']))
   useEffect(() => {
-    if (isArchivePage(page)) return
+    if (archive) return
     const parents = page.split('/').slice(0, -1)
     if (parents.length) setExpanded(old => new Set([...old, ...parents.map((_, i) => parents.slice(0, i + 1).join('/'))]))
-  }, [page])
+  }, [page, archive])
   useEffect(() => {
     if (!reveal) return
     const parts = reveal.split('/')
@@ -117,7 +117,7 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
   }
   return <Sidebar aria-label="知识库导航" className="top-12 h-[calc(100dvh-3rem)]">
     <SidebarHeader className="flex-row items-center px-3 pt-4 pb-1">
-      {archive ? <Button className="flex-1 justify-start" variant="outline" onClick={() => onNavigate('')}><BookOpen/>返回知识库</Button> : <Button className="flex-1 justify-start" variant="outline" onClick={() => onNew()}><Plus/>新建笔记</Button>}
+      <Button className="flex-1 justify-start" variant="outline" onClick={() => onNew()}><Plus/>新建笔记</Button>
       <SidebarTrigger className="size-8 md:hidden" aria-label="收起目录" title="收起目录"/>
     </SidebarHeader>
     <ScrollableSidebarContent layoutScroll className="min-w-0 overflow-x-hidden overflow-y-auto">
@@ -125,7 +125,7 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
         <SidebarMenuItem><SidebarMenuButton isActive={archive} onClick={() => onNavigate('projects')}><Archive/>项目档案</SidebarMenuButton></SidebarMenuItem>
         <SidebarMenuItem><SidebarMenuButton isActive={page === 'graph'} onClick={() => onNavigate('graph')}><Network/>知识星图</SidebarMenuButton></SidebarMenuItem>
       </SidebarMenu></SidebarGroup>
-      {!archive && <><SidebarSeparator className="data-[orientation=horizontal]:w-auto"/>
+      <SidebarSeparator className="data-[orientation=horizontal]:w-auto"/>
       <ContextMenu onOpenChange={setMenuOpen}><ContextMenuTrigger asChild>
       <SidebarGroup className="flex-1 px-3 pt-0" onContextMenuCapture={event => targetAt(event.target)}
         onPointerDownCapture={event => { if (event.pointerType !== 'mouse' || event.button === 2) targetAt(event.target) }}
@@ -155,7 +155,7 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
             </>}
           </>}
         </ContextMenuContent>
-      </ContextMenu></>}
+      </ContextMenu>
     </ScrollableSidebarContent>
   </Sidebar>
 }
