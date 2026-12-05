@@ -8,12 +8,14 @@ import (
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 )
 
-var wikiLinkPattern = regexp.MustCompile(`^\[\[([^\[\]\n|]+)(?:\|[^\[\]\n]+)?\]\]`)
+// GFM tables escape the alias separator: [[page\|label]].
+var wikiLinkPattern = regexp.MustCompile(`^\[\[([^\[\]\n|]+?)(?:\\?\|[^\[\]\n]+)?\]\]`)
 var linkKind = ast.NewNodeKind("WikiLink")
 
 type wikiLink struct {
@@ -40,7 +42,7 @@ func (linkParser) Parse(_ ast.Node, reader text.Reader, _ parser.Context) ast.No
 	return &wikiLink{target: strings.TrimSpace(string(match[1]))}
 }
 
-var markdown = goldmark.New(goldmark.WithParserOptions(parser.WithInlineParsers(util.Prioritized(linkParser{}, 100))))
+var markdown = goldmark.New(goldmark.WithExtensions(extension.Table), goldmark.WithParserOptions(parser.WithInlineParsers(util.Prioritized(linkParser{}, 100))))
 
 // Extract links from the Markdown syntax tree so code examples never become graph edges.
 func describe(name string, content []byte) (string, []Link) {

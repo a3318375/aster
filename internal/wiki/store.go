@@ -53,8 +53,11 @@ func visiblePath(name string) bool {
 	}
 	return !strings.EqualFold(path.Base(name), "AGENTS.md")
 }
-func valid(name string) bool     { return visiblePath(name) && strings.EqualFold(path.Ext(name), ".md") }
-func readOnly(name string) bool  { return name == "raw" || strings.HasPrefix(name, "raw/") }
+func valid(name string) bool { return visiblePath(name) && strings.EqualFold(path.Ext(name), ".md") }
+func readOnly(name string) bool {
+	first, _, _ := strings.Cut(name, "/")
+	return strings.EqualFold(first, "raw")
+}
 func version(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 
 // Check each component without following symbolic links. os.Root also confines all file operations.

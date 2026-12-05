@@ -12,7 +12,7 @@ func TestOpenVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"wiki/index.md", "wiki/log.md", "AGENTS.md", "raw"} {
+	for _, name := range []string{"wiki/index.md", "wiki/log.md", "AGENTS.md", ".gitignore", "raw"} {
 		if _, err := root.Stat(name); err != nil {
 			t.Fatal(err)
 		}

@@ -1,9 +1,19 @@
 import { $inputRule, $node, $remark } from '@milkdown/kit/utils'
 import { InputRule } from '@milkdown/kit/prose/inputrules'
 import type { MarkdownNode } from '@milkdown/kit/transformer'
+import type { Handle } from 'mdast-util-to-markdown'
 import wikiLinkPlugin from 'remark-wiki-link'
 
-const wikiSyntax = $remark('asterWikiSyntax', () => wikiLinkPlugin, { aliasDivider: '|' })
+const wikiSyntax = $remark('asterWikiSyntax', () => function () {
+  wikiLinkPlugin.call(this, { aliasDivider: '|' })
+  // Keep the plugin's escaping, including for formatted links inside a table cell.
+  const handlers = this.data().toMarkdownExtensions!.at(-1)!.handlers as Record<string, Handle>
+  const serialize = handlers.wikiLink
+  handlers.wikiLink = (node, parent, state, info) => {
+    const markdown = serialize(node, parent, state, info)
+    return state.stack.includes('tableCell') ? markdown.replace('|', '\\|') : markdown
+  }
+})
 
 const wikiLink = $node('asterWikiLink', () => ({
   group: 'inline', inline: true, atom: true,
@@ -12,7 +22,12 @@ const wikiLink = $node('asterWikiLink', () => ({
   parseDOM: [{ tag: 'a[data-wiki]', getAttrs: el => ({ target: el.dataset.wiki, alias: el.textContent }) }],
   parseMarkdown: {
     match: node => node.type === 'wikiLink',
-    runner: (state, node, type) => state.addNode(type, { target: node.value, alias: (node.data as { alias?: string } | undefined)?.alias || node.value }),
+    runner: (state, node, type) => {
+      const raw = String(node.value)
+      const alias = (node.data as { alias?: string } | undefined)?.alias || raw
+      const target = alias === raw ? raw : raw.replace(/\\$/, '')
+      return state.addNode(type, { target, alias })
+    },
   },
   toMarkdown: {
     match: node => node.type.name === 'asterWikiLink',
@@ -20,7 +35,7 @@ const wikiLink = $node('asterWikiLink', () => ({
   },
 }))
 
-const completeLink = $inputRule(ctx => new InputRule(/(?<!\\)\[\[([^\[\]|\n]+)(?:\|([^\[\]|\n]+))?\]\]$/, (state, match, from, to) => {
+const completeLink = $inputRule(ctx => new InputRule(/(?<!\\)\[\[([^\[\]|\n]+?)(?:\\?\|([^\[\]|\n]+))?\]\]$/, (state, match, from, to) => {
   if (state.selection.$from.marks().some(mark => mark.type.spec.code)) return null
   return state.tr.replaceWith(from, to, wikiLink.type(ctx).create({ target: match[1], alias: match[2] || match[1] }))
 }))

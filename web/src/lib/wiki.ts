@@ -10,7 +10,7 @@ export type Note = {
 export type VaultTree = { notes: Note[]; folders: string[] }
 export type TreeEntry = { kind: 'folder' | 'note'; path: string }
 export const parentFolder = (path: string) => path.split('/').slice(0, -1).join('/')
-export const isReadOnlyPath = (path: string) => path === 'raw' || path.startsWith('raw/')
+export const isReadOnlyPath = (path: string) => path.split('/', 1)[0].toLowerCase() === 'raw'
 export const containsPath = (entry: TreeEntry, path: string) =>
   path === entry.path || (entry.kind === 'folder' && path.startsWith(entry.path + '/'))
 

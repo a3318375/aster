@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-//go:embed starter
+//go:embed starter starter/.gitignore
 var starter embed.FS
 
 // OpenVault opens an existing library as-is. Publish a new starter directory only

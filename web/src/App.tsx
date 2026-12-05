@@ -35,7 +35,7 @@ function Workspace() {
   const [deleting, setDeleting] = useState<TreeEntry | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [listError, setListError] = useState('')
-  const [page, setPage] = useState(locationPage)
+  const [current, setPage] = useState(locationPage)
   const { open, isMobile, setOpenMobile } = useSidebar()
   const wide = useSyncExternalStore(subscribeWide, () => wideViewport.matches)
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
@@ -63,7 +63,11 @@ function Workspace() {
   const pendingSection = useRef(new URLSearchParams(location.hash.slice(1)).get('section'))
   const reader = useRef<HTMLDivElement>(null)
   const graphFocus = useRef(startNote)
-  const current = page || (notes.find(n => n.path === startNote)?.path ?? notes.find(n => n.path === 'wiki/index.md')?.path ?? notes[0]?.path ?? '')
+  useEffect(() => {
+    if (!current && notes.length) {
+      setPage(notes.find(n => n.path === startNote)?.path ?? notes.find(n => n.path === 'wiki/index.md')?.path ?? notes[0].path)
+    }
+  }, [current, notes])
   const liveNote = notes.find(n => n.path === current)
   const refresh = useCallback(async () => {
     const id = ++requestID.current
@@ -182,7 +186,8 @@ function Workspace() {
   }
   const edges = useMemo(() => notes.reduce((sum, n) => sum + new Set(n.links.map(l => l.path).filter(p => p && p !== n.path)).size, 0), [notes])
   const graph = current === 'graph'
-  const activeDocError = docError || listError
+  const missingDraft = dirty && !liveNote
+  const activeDocError = missingDraft ? '原笔记已移动或删除。草稿保留在这里，可以下载 Markdown 副本。' : docError || listError
   const title = graph ? '知识星图' : (note?.title || fileName(current))
   useEffect(() => { document.title = (title ? title + ' · ' : '') + 'Aster' }, [title])
   const inspector = note && doc && <Inspector notes={notes} note={note} headings={headings}
@@ -227,11 +232,19 @@ function Workspace() {
       <SidebarInset className="min-h-0 min-w-0">
         {activeDocError && <Alert variant="destructive" className="flex items-center gap-3 rounded-none">
           <CircleAlert/><AlertDescription className="flex-1">{activeDocError}</AlertDescription>
-          {dirty && <Button variant="outline" size="sm" disabled={saving} onClick={() => void flush()}>重试</Button>}
+          {missingDraft && doc && <Button variant="outline" size="sm" onClick={() => {
+            const url = URL.createObjectURL(new Blob([doc.text], { type: 'text/markdown;charset=utf-8' }))
+            const link = document.createElement('a')
+            link.href = url
+            link.download = current.split('/').at(-1)!
+            link.click()
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+          }}>下载草稿</Button>}
+          {dirty && !missingDraft && <Button variant="outline" size="sm" disabled={saving} onClick={() => void flush()}>重试</Button>}
           <Button variant="outline" size="sm" disabled={saving} onClick={() => {
             if (dirty) setConfirmDiscard(true)
             else { reload(); void refresh() }
-          }}>重新载入</Button>
+          }}>{missingDraft ? '放弃草稿' : '重新载入'}</Button>
         </Alert>}
         <div className="flex min-h-0 flex-1">
           <div className={graph ? 'reader graph-page' : 'reader'} ref={reader} onScroll={() => {
@@ -271,7 +284,7 @@ function Workspace() {
       close={() => setDeleting(null)} onDeleted={() => deleted(deleting)}/>}
     <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
       <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>放弃未保存的修改？</AlertDialogTitle>
-        <AlertDialogDescription>这篇笔记的草稿仍在编辑器里。放弃后将恢复到已保存的版本。</AlertDialogDescription>
+        <AlertDialogDescription>{missingDraft ? '放弃后将清除编辑器中的草稿。需要保留这份文字时，请先下载草稿。' : '这篇笔记的草稿仍在编辑器里。放弃后将恢复到已保存的版本。'}</AlertDialogDescription>
       </AlertDialogHeader><AlertDialogFooter>
         <AlertDialogCancel>继续编辑</AlertDialogCancel><AlertDialogAction onClick={() => { reload(); void refresh() }}>放弃修改</AlertDialogAction>
       </AlertDialogFooter></AlertDialogContent>

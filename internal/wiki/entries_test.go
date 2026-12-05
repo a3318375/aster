@@ -9,6 +9,19 @@ import (
 	"testing"
 )
 
+func TestRawDirectoryPolicy(t *testing.T) {
+	for _, name := range []string{"raw", "Raw/source.md", "RAW/子目录/条目.md", "rAw"} {
+		if !readOnly(name) {
+			t.Errorf("%q should be read-only", name)
+		}
+	}
+	for _, name := range []string{"raw-notes/a.md", "wiki/Raw/索引.md"} {
+		if readOnly(name) {
+			t.Errorf("%q should be writable", name)
+		}
+	}
+}
+
 func TestTreeRemoval(t *testing.T) {
 	root, err := os.OpenRoot(t.TempDir())
 	if err != nil {
