@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-//go:embed starter starter/.gitignore
+//go:embed starter starter/.gitignore starter/灵感/.gitkeep
 var starter embed.FS
 
 // OpenVault opens an existing library as-is. Publish a new starter directory only
@@ -32,9 +32,6 @@ func OpenVault(dir string) (*os.Root, error) {
 		return nil, err
 	}
 	if err := os.CopyFS(stage, files); err != nil {
-		return nil, err
-	}
-	if err := os.Mkdir(filepath.Join(stage, "raw"), 0755); err != nil {
 		return nil, err
 	}
 	if err := os.Rename(stage, dir); err != nil {

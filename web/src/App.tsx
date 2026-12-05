@@ -65,7 +65,7 @@ function Workspace() {
   const graphFocus = useRef(startNote)
   useEffect(() => {
     if (!current && notes.length) {
-      setPage(notes.find(n => n.path === startNote)?.path ?? notes.find(n => n.path === 'wiki/index.md')?.path ?? notes[0].path)
+      setPage(notes.find(n => n.path === startNote)?.path ?? notes[0].path)
     }
   }, [current, notes])
   const liveNote = notes.find(n => n.path === current)
@@ -227,7 +227,7 @@ function Workspace() {
     </header>
     <div className="flex min-h-0 flex-1">
       <VaultSidebar notes={notes} folders={folders} reveal={reveal} page={current} onNavigate={navigate}
-        onNew={dir => openTreeForm('new', dir)} onNewFolder={dir => openTreeForm('folder', dir)}
+        onNew={dir => openTreeForm('new', dir ?? (folders.includes('灵感') ? '灵感' : undefined))} onNewFolder={dir => openTreeForm('folder', dir)}
         onDelete={entry => { setOpenMobile(false); setDeleting(entry) }}/>
       <SidebarInset className="min-h-0 min-w-0">
         {activeDocError && <Alert variant="destructive" className="flex items-center gap-3 rounded-none">

@@ -32,7 +32,7 @@ export function writeNote(path: string, content: string, version?: string) {
     body: JSON.stringify({ path, content, version }),
   })
 }
-export const startNote = 'wiki/方法/LLM Wiki 工作流.md'
+export const startNote = 'wiki/index.md'
 export const fileName = (path: string) => path.split('/').pop()!.replace(/\.md$/i, '')
 export const category = (n: Note) => n.readOnly ? '原始资料' : n.path.split('/').at(-2) || '知识库'
 export const noteHref = (path: string) => '#note=' + encodeURIComponent(path)

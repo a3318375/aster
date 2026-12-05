@@ -37,8 +37,7 @@ function buildTree(notes: Note[], folders: string[]) {
   folders.forEach(folder)
   notes.forEach(note => folder(parentFolder(note.path)).files.push(note))
   function sort(branch: Branch) {
-    const rank: Record<string, number> = { wiki: 0, '概念': 1, '方法': 2, '实践': 3 }
-    branch.folders.sort((a, b) => (rank[a.name] ?? 9) - (rank[b.name] ?? 9) || a.name.localeCompare(b.name, 'zh'))
+    branch.folders.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
     branch.folders.forEach(sort)
   }
   sort(root)
@@ -53,7 +52,7 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
   const tree = useMemo(() => buildTree(notes, folders), [notes, folders])
   const layoutGroup = useId()
   const [hovered, setHovered] = useState<string | null>(null)
-  const [expanded, setExpanded] = useState(new Set(['wiki', 'wiki/概念', 'wiki/方法']))
+  const [expanded, setExpanded] = useState(new Set(['wiki']))
   useEffect(() => {
     const parents = page.split('/').slice(0, -1)
     if (parents.length) setExpanded(old => new Set([...old, ...parents.map((_, i) => parents.slice(0, i + 1).join('/'))]))
