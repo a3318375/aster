@@ -150,8 +150,7 @@ func (s *Store) ingest(ctx context.Context, project int64, folder string, reader
 			return Receipt{}, err
 		}
 	}
-	var exists int
-	if err := tx.QueryRowContext(ctx, "SELECT 1 FROM projects WHERE id=?", project).Scan(&exists); err != nil {
+	if err := tx.QueryRowContext(ctx, canonicalProject, project).Scan(&project); err != nil {
 		return Receipt{}, err
 	}
 	occurrences := make(map[string]int)

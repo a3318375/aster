@@ -48,6 +48,10 @@ func Open(filename, projectsDir string) (*Store, error) {
 		id INTEGER PRIMARY KEY, folder TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
 		summary TEXT NOT NULL DEFAULT '', wiki_path TEXT NOT NULL DEFAULT ''
 	);
+	CREATE TABLE IF NOT EXISTS project_merges (
+		former_id INTEGER PRIMARY KEY REFERENCES projects(id),
+		project_id INTEGER NOT NULL REFERENCES projects(id), CHECK(former_id != project_id)
+	);
 	CREATE TABLE IF NOT EXISTS sessions (
 		id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id),
 		agent TEXT NOT NULL, session_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
@@ -94,6 +98,8 @@ type Session struct {
 	Messages  int    `json:"messages"`
 }
 
+// Retired folders and historical URLs still resolve to the surviving archive.
+const canonicalProject = `SELECT coalesce(m.project_id,p.id) FROM projects p LEFT JOIN project_merges m ON m.former_id=p.id WHERE p.id=?`
 const projectQuery = `SELECT p.id,p.folder,p.name,p.summary,p.wiki_path,
 	count(s.id),coalesce(sum(s.message_count),0),coalesce(max(s.archived_at),'') AS recent
 	FROM projects p LEFT JOIN sessions s ON s.project_id=p.id `
@@ -125,20 +131,20 @@ func list[T any](rows *sql.Rows, read func(scanner) (T, error)) ([]T, error) {
 }
 
 func (s *Store) saveProject(ctx context.Context, id int64, p ProjectInput) (int64, error) {
-	folder := strings.TrimSpace(p.Folder)
-	if !filepath.IsAbs(folder) || strings.ContainsAny(folder, "\x00\r\n") {
-		return 0, bad("请填写服务器上的项目绝对路径")
-	}
-	p.Folder = filepath.Clean(folder)
 	p.Name = strings.TrimSpace(p.Name)
-	if p.Name == "" {
-		p.Name = filepath.Base(p.Folder)
-	}
 	p.WikiPath = strings.TrimSpace(p.WikiPath)
 	if p.WikiPath != "" && (!fs.ValidPath(p.WikiPath) || !strings.HasPrefix(p.WikiPath, "wiki/projects/") || strings.ContainsAny(p.WikiPath, "\\\x00\r\n")) {
 		return 0, bad("关联路径应位于 wiki/projects/ 下")
 	}
 	if id == 0 {
+		folder := strings.TrimSpace(p.Folder)
+		if !filepath.IsAbs(folder) || strings.ContainsAny(folder, "\x00\r\n") {
+			return 0, bad("请填写服务器上的项目绝对路径")
+		}
+		p.Folder = filepath.Clean(folder)
+		if p.Name == "" {
+			p.Name = filepath.Base(p.Folder)
+		}
 		err := s.DB.QueryRowContext(ctx, `INSERT INTO projects(folder,name,summary,wiki_path) VALUES(?,?,?,?) ON CONFLICT(folder) DO NOTHING RETURNING id`, p.Folder, p.Name, p.Summary, p.WikiPath).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return 0, conflict("该目录已登记为项目")
@@ -146,7 +152,7 @@ func (s *Store) saveProject(ctx context.Context, id int64, p ProjectInput) (int6
 		return id, err
 	}
 	// The folder identifies the project. Editing a description cannot merge two folders.
-	result, err := s.DB.ExecContext(ctx, `UPDATE projects SET name=?,summary=?,wiki_path=? WHERE id=? AND folder=?`, p.Name, p.Summary, p.WikiPath, id, p.Folder)
+	result, err := s.DB.ExecContext(ctx, `UPDATE projects SET name=coalesce(nullif(?,''),name),summary=?,wiki_path=? WHERE id=? AND (?='' OR folder=?)`, p.Name, p.Summary, p.WikiPath, id, p.Folder, p.Folder)
 	if err != nil {
 		return 0, err
 	}

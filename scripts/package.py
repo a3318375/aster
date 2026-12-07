@@ -23,6 +23,7 @@ licenses = {
     "node_modules/@fontsource-variable/geist/LICENSE": "geist.txt",
     "node_modules/@fontsource-variable/noto-sans-sc/LICENSE": "noto-sans-sc.txt",
     "licenses/shadcn.txt": "shadcn.txt",
+    "licenses/beui.txt": "beui.txt",
 }
 goroot = subprocess.check_output(["go", "env", "GOROOT"], text=True).strip()
 licenses[Path(goroot) / "LICENSE"] = "go.txt"

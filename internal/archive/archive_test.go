@@ -160,3 +160,72 @@ func TestProjectArchive(t *testing.T) {
 		t.Fatal(count, err)
 	}
 }
+
+func TestMergedProjectArchive(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	s, err := Open(filepath.Join(dir, "archive.sqlite3"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.DB.Close()
+	oldFolder := filepath.Join(dir, "early")
+	oldID, err := s.saveProject(ctx, 0, ProjectInput{Folder: oldFolder})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mainID, err := s.saveProject(ctx, 0, ProjectInput{Folder: filepath.Join(dir, "current")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.DB.Exec("INSERT INTO project_merges(former_id,project_id) VALUES(?,?)", oldID, mainID); err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := s.ingest(ctx, 0, oldFolder, strings.NewReader(piLog))
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, err := s.ingest(ctx, mainID, "", strings.NewReader(piLog))
+	if err != nil || retry.ID != receipt.ID || retry.Added != 0 {
+		t.Fatalf("merged import: %+v %v", retry, err)
+	}
+
+	mux := http.NewServeMux()
+	s.Register(mux)
+	get := func(url string, result any) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", url, nil))
+		if w.Code != 200 {
+			t.Fatalf("GET %s: %d", url, w.Code)
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var overview struct{ Projects []Project }
+	get("/api/projects", &overview)
+	if len(overview.Projects) != 1 || overview.Projects[0].ID != mainID || overview.Projects[0].Sessions != 1 {
+		t.Fatalf("overview: %+v", overview)
+	}
+	var detail struct {
+		Project  Project
+		Sessions []Session
+	}
+	get(fmt.Sprintf("/api/projects/%d", oldID), &detail)
+	if detail.Project.ID != mainID || len(detail.Sessions) != 1 {
+		t.Fatal(detail)
+	}
+	var transcript struct{ Session Session }
+	get(fmt.Sprintf("/api/projects/%d/sessions/%d", oldID, receipt.ID), &transcript)
+	if transcript.Session.ID != receipt.ID {
+		t.Fatal(transcript)
+	}
+	// Imported Windows paths are opaque on Linux; metadata edits need only the project ID.
+	if _, err = s.DB.Exec("UPDATE projects SET folder=? WHERE id=?", `D:\work\current`, mainID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.saveProject(ctx, mainID, ProjectInput{Name: "renamed"}); err != nil {
+		t.Fatal(err)
+	}
+}

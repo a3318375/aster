@@ -43,13 +43,13 @@ export function ArchiveDialog({ mode, project, close, saved }: Props) {
       <DialogHeader><DialogTitle>{title}</DialogTitle>
         <DialogDescription>{importing
           ? `为「${project?.name}」选择 Pi 或 Codex 的 JSONL 会话文件。再次选择同一文件会补上新增记录。`
-          : '每个项目文件夹对应一份档案。'}</DialogDescription>
+          : project ? '更新名称、简介或关联笔记。' : '选择项目的来源目录。'}</DialogDescription>
       </DialogHeader>
       <form onSubmit={submit} className="grid gap-4">
         {importing ? <div className="grid gap-2"><Label htmlFor="session-file">会话文件</Label>
           <Input type="file" id="session-file" accept=".jsonl,.ndjson" required onChange={e => setFile(e.target.files?.[0])}/></div> : <>
-          <div className="grid gap-2"><Label htmlFor="project-folder">服务器项目目录</Label>
-            <Input id="project-folder" name="folder" placeholder="/path/to/projects/my-app" defaultValue={project?.folder} required readOnly={!!project}/></div>
+          {!project && <div className="grid gap-2"><Label htmlFor="project-folder">来源目录</Label>
+            <Input id="project-folder" name="folder" placeholder="/path/to/projects/my-app" required/></div>}
           <div className="grid gap-2"><Label htmlFor="project-name">项目名称</Label>
             <Input id="project-name" name="name" placeholder="默认使用文件夹名称" defaultValue={project?.name}/></div>
           <div className="grid gap-2"><Label htmlFor="project-summary">项目简介</Label>

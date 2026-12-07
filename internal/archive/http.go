@@ -58,6 +58,14 @@ func paramID(r *http.Request, name string) (int64, error) {
 	}
 	return n, nil
 }
+func (s *Store) requestedProject(r *http.Request) (int64, error) {
+	id, err := paramID(r, "project")
+	if err != nil {
+		return 0, err
+	}
+	err = s.DB.QueryRowContext(r.Context(), canonicalProject, id).Scan(&id)
+	return id, err
+}
 func cursor(r *http.Request) (int, error) {
 	t := r.URL.Query().Get("after")
 	if t == "" {
@@ -75,7 +83,7 @@ func hasType(r *http.Request, expected string) bool {
 }
 func (s *Store) Register(mux *http.ServeMux) {
 	route(mux, "GET /api/projects", func(r *http.Request) (any, error) {
-		rows, err := s.DB.QueryContext(r.Context(), projectQuery+" GROUP BY p.id ORDER BY recent DESC,p.name COLLATE NOCASE,p.id")
+		rows, err := s.DB.QueryContext(r.Context(), projectQuery+" WHERE p.id NOT IN (SELECT former_id FROM project_merges) GROUP BY p.id ORDER BY recent DESC,p.name COLLATE NOCASE,p.id")
 		if err != nil {
 			return nil, err
 		}
@@ -96,7 +104,7 @@ func (s *Store) Register(mux *http.ServeMux) {
 		}
 		var id int64
 		if r.Method == "PUT" {
-			id, err = paramID(r, "project")
+			id, err = s.requestedProject(r)
 			if err != nil {
 				return nil, err
 			}
@@ -111,7 +119,7 @@ func (s *Store) Register(mux *http.ServeMux) {
 		return map[string]int64{"added": n}, err
 	})
 	route(mux, "GET /api/projects/{project}", func(r *http.Request) (any, error) {
-		id, err := paramID(r, "project")
+		id, err := s.requestedProject(r)
 		if err != nil {
 			return nil, err
 		}
@@ -131,7 +139,7 @@ func (s *Store) Register(mux *http.ServeMux) {
 		return map[string]any{"project": p, "sessions": items}, err
 	})
 	route(mux, "POST /api/projects/{project}/sessions", func(r *http.Request) (any, error) {
-		id, err := paramID(r, "project")
+		id, err := s.requestedProject(r)
 		if err != nil {
 			return nil, err
 		}
@@ -154,7 +162,7 @@ func (s *Store) Register(mux *http.ServeMux) {
 		return s.ingest(r.Context(), id, "", tmp)
 	})
 	route(mux, "GET /api/projects/{project}/sessions/{session}", func(r *http.Request) (any, error) {
-		id, err := paramID(r, "project")
+		id, err := s.requestedProject(r)
 		if err != nil {
 			return nil, err
 		}
