@@ -82,6 +82,36 @@ func hasType(r *http.Request, expected string) bool {
 	return typ == expected
 }
 func (s *Store) Register(mux *http.ServeMux) {
+	route(mux, "DELETE /api/projects/{project}", func(r *http.Request) (any, error) {
+		id, err := paramID(r, "project")
+		if err != nil {
+			return nil, err
+		}
+		return true, s.DeleteEmpty(r.Context(), id)
+	})
+	for _, pattern := range []string{"POST /api/projects/{project}/merge/{target}", "POST /api/projects/{project}/sessions/{session}/move/{target}"} {
+		route(mux, pattern, func(r *http.Request) (any, error) {
+			if !hasType(r, "application/json") {
+				return nil, bad("需要 JSON 请求")
+			}
+			id, err := paramID(r, "project")
+			if err != nil {
+				return nil, err
+			}
+			target, err := paramID(r, "target")
+			if err != nil {
+				return nil, err
+			}
+			if r.PathValue("session") == "" {
+				return true, s.Merge(r.Context(), id, target)
+			}
+			sid, err := paramID(r, "session")
+			if err != nil {
+				return nil, err
+			}
+			return true, s.Move(r.Context(), id, sid, target)
+		})
+	}
 	route(mux, "GET /api/projects", func(r *http.Request) (any, error) {
 		rows, err := s.DB.QueryContext(r.Context(), projectQuery+" WHERE p.id NOT IN (SELECT former_id FROM project_merges) GROUP BY p.id ORDER BY recent DESC,p.name COLLATE NOCASE,p.id")
 		if err != nil {
@@ -131,7 +161,11 @@ func (s *Store) Register(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
-		rows, err := s.DB.QueryContext(r.Context(), sessionQuery+" WHERE project_id=? ORDER BY archived_at DESC,id DESC LIMIT 40 OFFSET ?", id, offset)
+		filter := " AND kind='main' AND incomplete=0"
+		if r.URL.Query().Get("other") == "1" {
+			filter = " AND (kind!='main' OR incomplete=1)"
+		}
+		rows, err := s.DB.QueryContext(r.Context(), sessionQuery+" WHERE project_id=?"+filter+" ORDER BY archived_at DESC,id DESC LIMIT 40 OFFSET ?", id, offset)
 		if err != nil {
 			return nil, err
 		}
@@ -174,6 +208,10 @@ func (s *Store) Register(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
+		id, err = s.SessionProject(r.Context(), id, sid)
+		if err != nil {
+			return nil, err
+		}
 		session, err := readSession(s.DB.QueryRowContext(r.Context(), sessionQuery+" WHERE project_id=? AND id=?", id, sid))
 		if err != nil {
 			return nil, err
@@ -191,6 +229,17 @@ func (s *Store) Register(mux *http.ServeMux) {
 			msgs = msgs[:40]
 			next = msgs[39].Seq
 		}
-		return map[string]any{"project": p, "session": session, "messages": msgs, "next": next}, nil
+		var children []Session
+		if session.Children > 0 {
+			rows, err := s.DB.QueryContext(r.Context(), sessionQuery+" WHERE project_id=? AND agent=? AND parent=? ORDER BY started_at,id", id, session.Agent, session.SessionID)
+			if err != nil {
+				return nil, err
+			}
+			children, err = list(rows, readSession)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return map[string]any{"project": p, "session": session, "messages": msgs, "next": next, "children": children}, nil
 	})
 }

@@ -50,3 +50,27 @@ func importCommand(args []string, out io.Writer) error {
 	fmt.Fprintf(out, "会话档案 #%d，本次新增 %d 条记录。\n", result.ID, result.Added)
 	return nil
 }
+
+func backupCommand(args []string) error {
+	flags := flag.NewFlagSet("aster backup", flag.ContinueOnError)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	file := flags.String("archive-db", defaultArchiveDB(home), "项目档案 SQLite 文件")
+	if err = flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 1 {
+		return fmt.Errorf("用法：aster backup [-archive-db 数据库] 快照文件")
+	}
+	src, err := filepath.Abs(*file)
+	if err != nil {
+		return err
+	}
+	dest, err := filepath.Abs(flags.Arg(0))
+	if err != nil {
+		return err
+	}
+	return archive.Backup(context.Background(), src, dest)
+}

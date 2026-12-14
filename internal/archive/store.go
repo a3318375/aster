@@ -33,11 +33,16 @@ func Open(filename, projectsDir string) (*Store, error) {
 	if err := file.Close(); err != nil {
 		return nil, err
 	}
+	return openDatabase(sqliteURL(filename), projectsDir)
+}
+func sqliteURL(filename string) string {
 	pathname := filepath.ToSlash(filename)
 	if !strings.HasPrefix(pathname, "/") {
 		pathname = "/" + pathname
 	}
-	fileURL := (&url.URL{Scheme: "file", Path: pathname}).String()
+	return (&url.URL{Scheme: "file", Path: pathname}).String()
+}
+func openDatabase(fileURL, projectsDir string) (*Store, error) {
 	db, err := sql.Open("sqlite", fileURL+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate")
 	if err != nil {
 		return nil, err
@@ -65,13 +70,28 @@ func Open(filename, projectsDir string) (*Store, error) {
 		role TEXT NOT NULL, kind TEXT NOT NULL, at TEXT NOT NULL, raw TEXT NOT NULL, pair_key TEXT NOT NULL, occurrence INTEGER NOT NULL,
 		PRIMARY KEY(session_key,seq)
 	) WITHOUT ROWID;
-	CREATE INDEX IF NOT EXISTS records_pair ON records(session_key,kind,pair_key,occurrence);
+	CREATE TABLE IF NOT EXISTS session_info (
+  session_key INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  parent TEXT NOT NULL, kind TEXT NOT NULL, incomplete INTEGER NOT NULL
+ );
+ CREATE INDEX IF NOT EXISTS session_parent ON session_info(parent);
+ CREATE VIRTUAL TABLE IF NOT EXISTS transcript_fts USING fts5(body,session_key UNINDEXED,seq UNINDEXED,tokenize='trigram');
+ CREATE TABLE IF NOT EXISTS session_moves (
+  session_key INTEGER NOT NULL REFERENCES sessions(id), project_id INTEGER NOT NULL REFERENCES projects(id),
+  PRIMARY KEY(session_key,project_id)
+ );
+ CREATE INDEX IF NOT EXISTS records_pair ON records(session_key,kind,pair_key,occurrence);
 	COMMIT;`)
 	if err != nil {
 		db.Close()
 		return nil, err
 	}
-	return &Store{DB: db, ProjectsDir: projectsDir}, nil
+	store := &Store{DB: db, ProjectsDir: projectsDir}
+	if err = store.indexMissing(context.Background()); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return store, nil
 }
 
 type ProjectInput struct {
@@ -86,35 +106,43 @@ type Project struct {
 	Sessions int    `json:"sessions"`
 	Messages int    `json:"messages"`
 	Recent   string `json:"recent"`
+	Other    int    `json:"other"`
 }
 type Session struct {
-	ID        int64  `json:"id"`
-	Agent     string `json:"agent"`
-	SessionID string `json:"sessionId"`
-	Title     string `json:"title"`
-	Started   string `json:"started"`
-	Archived  string `json:"archived"`
-	Records   int    `json:"records"`
-	Messages  int    `json:"messages"`
+	ID         int64  `json:"id"`
+	Agent      string `json:"agent"`
+	SessionID  string `json:"sessionId"`
+	Title      string `json:"title"`
+	Started    string `json:"started"`
+	Archived   string `json:"archived"`
+	Records    int    `json:"records"`
+	Messages   int    `json:"messages"`
+	Kind       string `json:"kind"`
+	Incomplete bool   `json:"incomplete"`
+	Children   int    `json:"children"`
 }
 
 // Retired folders and historical URLs still resolve to the surviving archive.
 const canonicalProject = `SELECT coalesce(m.project_id,p.id) FROM projects p LEFT JOIN project_merges m ON m.former_id=p.id WHERE p.id=?`
 const projectQuery = `SELECT p.id,p.folder,p.name,p.summary,p.wiki_path,
-	count(s.id),coalesce(sum(s.message_count),0),coalesce(max(s.archived_at),'') AS recent
-	FROM projects p LEFT JOIN sessions s ON s.project_id=p.id `
-const sessionQuery = `SELECT id,agent,session_id,title,started_at,archived_at,record_count,message_count FROM sessions `
+	count(s.id) FILTER(WHERE i.kind='main' AND i.incomplete=0),
+ coalesce(sum(s.message_count) FILTER(WHERE i.kind='main' AND i.incomplete=0),0),
+ coalesce(max(s.archived_at),'') AS recent,count(s.id) FILTER(WHERE i.kind!='main' OR i.incomplete=1)
+	FROM projects p LEFT JOIN sessions s ON s.project_id=p.id LEFT JOIN session_info i ON i.session_key=s.id `
+const sessionQuery = `SELECT id,agent,session_id,title,started_at,archived_at,record_count,message_count,kind,incomplete,
+ (SELECT count(*) FROM session_info child JOIN sessions c ON c.id=child.session_key WHERE child.parent=sessions.session_id AND c.agent=sessions.agent AND c.project_id=sessions.project_id)
+ FROM sessions JOIN session_info ON session_key=id `
 
 type scanner interface{ Scan(...any) error }
 
 func readProject(row scanner) (Project, error) {
 	var p Project
-	err := row.Scan(&p.ID, &p.Folder, &p.Name, &p.Summary, &p.WikiPath, &p.Sessions, &p.Messages, &p.Recent)
+	err := row.Scan(&p.ID, &p.Folder, &p.Name, &p.Summary, &p.WikiPath, &p.Sessions, &p.Messages, &p.Recent, &p.Other)
 	return p, err
 }
 func readSession(row scanner) (Session, error) {
 	var s Session
-	err := row.Scan(&s.ID, &s.Agent, &s.SessionID, &s.Title, &s.Started, &s.Archived, &s.Records, &s.Messages)
+	err := row.Scan(&s.ID, &s.Agent, &s.SessionID, &s.Title, &s.Started, &s.Archived, &s.Records, &s.Messages, &s.Kind, &s.Incomplete, &s.Children)
 	return s, err
 }
 func list[T any](rows *sql.Rows, read func(scanner) (T, error)) ([]T, error) {

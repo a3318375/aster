@@ -49,6 +49,7 @@ func handlers(store *wiki.Store, projects *archive.Store) http.Handler {
 	mux := http.NewServeMux()
 	if projects != nil {
 		projects.Register(mux)
+		registerSearch(mux, store, projects)
 	}
 	mux.HandleFunc("GET /api/notes", func(w http.ResponseWriter, r *http.Request) {
 		notes, err := store.Index()
@@ -137,6 +138,12 @@ func handlers(store *wiki.Store, projects *archive.Store) http.Handler {
 var version = "dev"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "backup" {
+		if err := backupCommand(os.Args[2:]); err != nil && !errors.Is(err, flag.ErrHelp) {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "archive" {
 		if err := importCommand(os.Args[2:], os.Stdout); err != nil && !errors.Is(err, flag.ErrHelp) {
 			log.Fatal(err)
@@ -146,6 +153,7 @@ func main() {
 	dir := flag.String("vault", "", "Markdown 知识库目录（默认用户主目录下的 Aster/vault）")
 	archiveDB := flag.String("archive-db", "", "项目档案 SQLite 文件（默认 ~/Aster/projects.sqlite3）")
 	projectsDir := flag.String("projects-dir", "", "手动登记时使用的项目父目录")
+	check := flag.Bool("check", false, "检查知识库双链、孤立页面和项目引用")
 	showVersion := flag.Bool("version", false, "显示版本")
 	addr := flag.String("addr", "127.0.0.1:8787", "HTTP 监听地址")
 	flag.Parse()
@@ -169,6 +177,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if *check {
+		if _, err = os.Stat(*archiveDB); err != nil {
+			log.Fatal(err)
+		}
+		if _, err = os.Stat(absolute); err != nil {
+			log.Fatal(err)
+		}
+	}
 	root, err := wiki.OpenVault(absolute)
 	if err != nil {
 		log.Fatal(err)
@@ -179,6 +195,12 @@ func main() {
 		log.Fatal(err)
 	}
 	defer projects.DB.Close()
+	if *check {
+		if err = checkLibrary(os.Stdout, &wiki.Store{Root: root}, projects); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	log.Printf("Aster http://%s  vault=%s", *addr, absolute)
 	server := &http.Server{Addr: *addr, Handler: handlers(&wiki.Store{Root: root}, projects), ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServe())

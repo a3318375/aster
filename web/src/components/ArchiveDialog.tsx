@@ -1,3 +1,4 @@
+import { NativeSelect, NativeSelectOption } from './ui/native-select'
 import { useState, type FormEvent } from 'react'
 import { api, errorText } from '@/lib/wiki'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog'
@@ -7,7 +8,7 @@ import { Label } from './ui/label'
 
 export type Project = {
   id: number; folder: string; name: string; summary: string; wikiPath: string
-  sessions: number; messages: number; recent: string
+  sessions: number; other: number; messages: number; recent: string
 }
 type Props = { mode: 'project' | 'import'; project?: Project; close: () => void; saved: (id: number, status: string) => void }
 export function ArchiveDialog({ mode, project, close, saved }: Props) {
@@ -63,4 +64,61 @@ export function ArchiveDialog({ mode, project, close, saved }: Props) {
       </form>
     </DialogContent>
   </Dialog>
+}
+
+type ActionProps = {
+  project: Pick<Project, 'id' | 'name'>
+  session?: number
+  remove?: boolean
+}
+
+export function ArchiveAction({ project, session, remove }: ActionProps) {
+  const [open, setOpen] = useState(false)
+  const [projects, setProjects] = useState<Project[]>([])
+  const [target, setTarget] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const label = remove ? '删除空项目' : session ? '移动会话' : '合并项目'
+  async function show() {
+    setOpen(true)
+    setError('')
+    setTarget('')
+    if (remove) return
+    try {
+      const data = await api<{projects: Project[]}>('/api/projects')
+      setProjects(data.projects.filter(p => p.id !== project.id))
+    } catch (e) { setError(errorText(e)) }
+  }
+  async function apply() {
+    if (busy || (!remove && !target)) return
+    setBusy(true)
+    try {
+      const path = session ? '/sessions/'+session+'/move/' : '/merge/'
+      await api('/api/projects/'+project.id+(remove ? '' : path+target), {
+        method: remove ? 'DELETE' : 'POST', headers: {'Content-Type': 'application/json'},
+      })
+      setOpen(false)
+      location.hash = remove ? 'projects' : 'projects/'+target+(session ? '/'+session : '')
+    } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
+  }
+  return <>
+    <Button variant="ghost" size="sm" onClick={show}>{label}</Button>
+    <Dialog open={open} onOpenChange={v => { if (!busy) setOpen(v) }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{label}</DialogTitle>
+          <DialogDescription>{remove ? '从档案中删除空项目「'+project.name+'」。' : session
+            ? '将本次会话及其子会话移到目标项目，原链接仍可访问。'
+            : '将「'+project.name+'」的全部会话归入目标项目，原目录和链接将指向目标项目。'}</DialogDescription>
+        </DialogHeader>
+        {!remove && <NativeSelect aria-label="目标项目" value={target} onChange={e => setTarget(e.target.value)}>
+          <NativeSelectOption value="">选择目标项目</NativeSelectOption>
+          {projects.map(p => <NativeSelectOption key={p.id} value={String(p.id)}>{p.name} · #{p.id}</NativeSelectOption>)}
+        </NativeSelect>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <DialogFooter><Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>取消</Button>
+          <Button variant={remove ? 'destructive' : 'default'} disabled={busy || (!remove && !target)} onClick={apply}>确认{label}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </>
 }

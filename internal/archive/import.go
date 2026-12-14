@@ -188,6 +188,15 @@ func (s *Store) ingest(ctx context.Context, project int64, folder string, reader
 			if agent == "" || strings.TrimSpace(sourceID) == "" {
 				return Receipt{}, bad("请选择带有 Agent 和会话 ID 的 JSONL 文件")
 			}
+			// A re-import through a former project must extend the moved transcript.
+			err = tx.QueryRowContext(ctx, `SELECT coalesce((
+    SELECT s.project_id FROM sessions s JOIN session_moves h ON s.id=h.session_key
+    LEFT JOIN project_merges m ON m.former_id=h.project_id
+    WHERE coalesce(m.project_id,h.project_id)=? AND s.agent=? AND s.session_id=?
+   ),?)`, project, agent, sourceID, project).Scan(&project)
+			if err != nil {
+				return Receipt{}, err
+			}
 			_, err = tx.ExecContext(ctx, `INSERT INTO sessions(project_id,agent,session_id,started_at) VALUES(?,?,?,?) ON CONFLICT(project_id,agent,session_id) DO NOTHING`, project, agent, sourceID, start)
 			if err != nil {
 				return Receipt{}, err
@@ -211,8 +220,8 @@ func (s *Store) ingest(ctx context.Context, project int64, folder string, reader
 		if e.title != "" {
 			title = shortTitle(e.title)
 		}
-		if firstUser == "" && e.role == "user" && e.text != "" && !strings.HasPrefix(strings.TrimSpace(e.text), "<environment_context>") && !strings.HasPrefix(e.text, "# AGENTS.md instructions for ") {
-			firstUser = shortTitle(e.text)
+		if firstUser == "" && e.role == "user" {
+			firstUser = shortTitle(question(e.text))
 		}
 		var pair string
 		var occurrence int
@@ -251,6 +260,9 @@ func (s *Store) ingest(ctx context.Context, project int64, folder string, reader
 		SELECT count(*) FROM records WHERE session_key=? AND kind!='tool' AND `+dialogue+`) WHERE id=?`,
 		title, count, hex.EncodeToString(hash.Sum(nil)), time.Now().UTC().Format(time.RFC3339Nano), sessionKey, sessionKey)
 	if err != nil {
+		return Receipt{}, err
+	}
+	if err = indexSession(ctx, tx, sessionKey, oldCount > 0); err != nil {
 		return Receipt{}, err
 	}
 	return Receipt{ID: sessionKey, Added: count - oldCount}, tx.Commit()

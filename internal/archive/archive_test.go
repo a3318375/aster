@@ -229,3 +229,85 @@ func TestMergedProjectArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBackfillSearchMoveAndBackup(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	db := filepath.Join(dir, "test.sqlite3")
+	s, err := Open(db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.DB.Close()
+	folder := filepath.Join(dir, "source")
+	log := strings.ReplaceAll(codexLog, "first question", "网盘转存测试")
+	log = strings.Replace(log, "\n", "\n"+`{"type":"response_item","payload":{"type":"message","role":"user","content":"<external_codex_apps_open_page>ignored" }}`+"\n", 1)
+	child := strings.Replace(log, `"id":"external-id"`, `"id":"child","parent_thread_id":"external-id","thread_source":"guardian_review"`, 1)
+	for _, data := range []string{log, child} {
+		if _, err = s.ingest(ctx, 0, folder, strings.NewReader(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = s.DB.Exec("DELETE FROM session_info; DELETE FROM transcript_fts; UPDATE sessions SET title='<external_codex_apps_open_page>ignored'"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.indexMissing(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, term := range []string{"转存", "网盘转存", "original answer"} {
+		hits, err := s.Search(ctx, term)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var messages int
+		for _, h := range hits {
+			if h.Seq > 0 {
+				messages++
+			}
+			if h.Session != 1 || h.Title != "网盘转存测试" {
+				t.Fatal(h)
+			}
+		}
+		if messages != 1 {
+			t.Fatal(term, hits)
+		}
+	}
+	for _, folder := range []string{"second", "third", "fourth"} {
+		if _, err = s.saveProject(ctx, 0, ProjectInput{Folder: filepath.Join(dir, folder)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = s.Move(ctx, 1, 1, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Merge(ctx, 2, 3); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Merge(ctx, 3, 4); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []int64{1, 2, 3, 4} {
+		if !s.HasReference(ctx, p, "1", "4") || !s.HasReference(ctx, p, "2", "5") || s.HasReference(ctx, p, "1", "800") {
+			t.Fatal(p)
+		}
+	}
+	r, err := s.ingest(ctx, 0, folder, strings.NewReader(log))
+	if err != nil || r.ID != 1 || r.Added != 0 {
+		t.Fatal(r, err)
+	}
+	if err = s.DeleteEmpty(ctx, 4); err == nil {
+		t.Fatal("deleted occupied project")
+	}
+	snap := filepath.Join(dir, "snapshot")
+	if err = Backup(ctx, db, snap); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := Open(snap, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.DB.Close()
+	if !restored.HasReference(ctx, 1, "1", "4") {
+		t.Fatal("lost historical link")
+	}
+}

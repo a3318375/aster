@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Archive, BookOpen, ChevronLeft, ChevronRight, Folder, FolderPlus, Pencil, Plus, Search, Upload } from 'lucide-react'
 import { api, errorText, fileName, noteHref } from '@/lib/wiki'
-import { ArchiveDialog, type Project } from './ArchiveDialog'
+import { ArchiveAction, ArchiveDialog, type Project } from './ArchiveDialog'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
 import { Badge } from './ui/badge'
@@ -37,8 +37,8 @@ function useArchiveData<T>(url: string, revision: number) {
 }
 
 export default function ProjectArchive({route, navigate}: {route: string; navigate: (path: string) => void}) {
-  const [,projectID, sessionID] = route.split('/')
-  if (sessionID) return <ArchiveConversation key={route} projectID={projectID} sessionID={sessionID}/>
+  const [,projectID, sessionID, seq] = route.split('/')
+  if (sessionID) return <ArchiveConversation key={route} projectID={projectID} sessionID={sessionID} focus={Number(seq) || 0}/>
   return <ProjectListing key={route} projectID={projectID} navigate={navigate}/>
 }
 function ProjectListing({projectID, navigate}: {projectID?: string; navigate: (path: string) => void}) {
@@ -48,16 +48,18 @@ function ProjectListing({projectID, navigate}: {projectID?: string; navigate: (p
   const [notice, setNotice] = useState('')
   const [discovering, setDiscovering] = useState(false)
   const [discoveryError, setDiscoveryError] = useState('')
+  const [other, setOther] = useState(false)
   const [pages, setPages] = useState([0])
   const offset = pages.at(-1)!
   const projectRoute = 'projects/' + projectID
-  const url = projectID ? `/api/${projectRoute}?after=${offset}` : '/api/projects'
+  const url = projectID ? `/api/${projectRoute}?after=${offset}&other=${other ? 1 : 0}` : '/api/projects'
   const {data, error} = useArchiveData<Catalog | Detail>(url, revision)
   const catalog = data && 'projects' in data ? data : null
   const project = data && 'project' in data ? data.project : undefined
   const detail = data && 'sessions' in data ? data : null
   const filtered = catalog?.projects.filter(p => [p.name, p.summary].join('\n').toLowerCase().includes(query.trim().toLowerCase()))
-  const next = detail && offset + detail.sessions.length < detail.project.sessions ? offset + detail.sessions.length : 0
+  const total = detail && (other ? detail.project.other : detail.project.sessions)
+  const next = detail && offset + detail.sessions.length < (total || 0) ? offset + detail.sessions.length : 0
   async function discover() {
     setDiscovering(true); setDiscoveryError(''); setNotice('')
     try {
@@ -68,7 +70,7 @@ function ProjectListing({projectID, navigate}: {projectID?: string; navigate: (p
   function saved(id: number, status: string) {
     setDialog(null)
     if (!projectID) { navigate('projects/' + id); return }
-    setPages([0]); setNotice(status); refresh(n => n + 1)
+    setOther(false); setPages([0]); setNotice(status); refresh(n => n + 1)
   }
   return <div className="min-h-0 flex-1 overflow-y-auto">
     <section className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-7 sm:px-10 sm:py-12" aria-label="项目档案">
@@ -107,16 +109,24 @@ function ProjectListing({projectID, navigate}: {projectID?: string; navigate: (p
           {project.wikiPath && <div className="flex items-center gap-2 break-all text-sm text-muted-foreground"><BookOpen className="size-4 shrink-0"/>{project.wikiPath.endsWith('.md')
             ? <a className="underline underline-offset-4" href={noteHref(project.wikiPath)}>{fileName(project.wikiPath)}</a> : fileName(project.wikiPath)}</div>}
         </div>}
-        <div><h2 className="mb-3 font-semibold">会话 <span className="ml-1 font-normal text-muted-foreground">{detail.project.sessions}</span></h2>
+        <div><div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{other ? '子会话与未完成记录' : '会话'} <span className="ml-1 font-normal text-muted-foreground">{total}</span></h2>
+          {detail.project.other > 0 && <Button size="sm" variant="ghost" onClick={() => { setOther(!other); setPages([0]) }}>
+            {other ? '查看主会话' : '子会话与未完成记录 · '+detail.project.other}</Button>}
+          </div>
           {detail.sessions.length ? <Listing>{detail.sessions.map(s => <ProjectLink key={s.id} route={projectRoute+'/'+s.id}>
             <p className="line-clamp-2 break-words font-medium">{s.title}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Badge variant="secondary">{agentName(s.agent)}</Badge>{s.messages} 条消息 · {date(s.started || s.archived)}</div>
-          </ProjectLink>)}</Listing> : <Empty>这个项目还没有归档会话。</Empty>}
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Badge variant="secondary">{agentName(s.agent)}</Badge>{s.kind === 'child' && '子会话 · '}{s.incomplete && '未完成 · '}{s.messages} 条消息{s.children > 0 && ' · '+s.children+' 条子会话'} · {date(s.started || s.archived)}</div>
+          </ProjectLink>)}</Listing> : <Empty>暂无可显示的主会话。</Empty>}
         </div>
       </>}
       {(pages.length > 1 || next > 0) && <nav className="flex justify-end gap-2" aria-label="档案分页">
         <Button variant="outline" size="sm" disabled={pages.length === 1} onClick={() => setPages(old => old.slice(0,-1))}><ChevronLeft/>上一页</Button>
         <Button variant="outline" size="sm" disabled={!next} onClick={() => setPages(old => [...old,next])}>下一页<ChevronRight/></Button></nav>}
+      {detail && <div className="flex justify-end gap-2 text-muted-foreground">
+        <ArchiveAction project={detail.project}/>
+        {!detail.project.sessions && !detail.project.other && <ArchiveAction project={detail.project} remove/>}
+      </div>}
       {dialog && <ArchiveDialog mode={dialog} project={project} close={() => setDialog(null)} saved={saved}/>}
     </section>
   </div>

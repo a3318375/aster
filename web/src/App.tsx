@@ -209,9 +209,9 @@ function Workspace() {
       <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-5"/>
       <SidebarTrigger aria-label={open && !isMobile ? '收起目录' : '打开目录'} title={open && !isMobile ? '收起目录' : '打开目录'} className="size-8 text-muted-foreground"/>
       <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:inline-flex"><Library className="size-4"/>个人知识库</span>
-      <Button variant="outline" size="sm" aria-label="搜索笔记" className="ml-auto gap-2 text-muted-foreground" onClick={() => {
+      <Button variant="outline" size="sm" aria-label="全局搜索" className="ml-auto gap-2 text-muted-foreground" onClick={() => {
         setOpenMobile(false); setContextOpen(false); setDialog({ kind: 'search', name: '' })
-      }}><Search/><span className="hidden sm:inline">搜索笔记</span>
+      }}><Search/><span className="hidden sm:inline">全局搜索</span>
         <Kbd className="ml-3 hidden sm:inline-flex">{/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'} K</Kbd></Button>
       <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={dark ? '切换到日间主题' : '切换到夜间主题'}
         title={dark ? '切换到日间主题' : '切换到夜间主题'}>{dark ? <Sun/> : <Moon/>}</Button>
