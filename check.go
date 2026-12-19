@@ -1,14 +1,14 @@
 package main
 
 import (
-	"aster/internal/archive"
-	"aster/internal/wiki"
 	"context"
 	"fmt"
 	"io"
 	"regexp"
 	"strconv"
 	"strings"
+	"yoyowiki/internal/archive"
+	"yoyowiki/internal/wiki"
 )
 
 var archiveLink = regexp.MustCompile(`\]\((?:https?://[^/\s]+/)?#projects/(\d+)(?:/(\d+)(?:/(\d+))?)?\)`)

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"aster/internal/wiki"
+	"yoyowiki/internal/wiki"
 )
 
 func TestSharedVault(t *testing.T) {
@@ -95,4 +95,28 @@ func TestSharedVault(t *testing.T) {
 		call("POST", "/api/notes", input, 400)
 	}
 	call("GET", "/api/missing", nil, http.StatusNotFound)
+}
+
+func TestDefaultDataPath(t *testing.T) {
+	home := t.TempDir()
+	old := filepath.Join(home, "Aster", "vault")
+	current := filepath.Join(home, "YoyoWiki", "vault")
+	if got := defaultDataPath(home, "vault"); got != current {
+		t.Fatal(got)
+	}
+	if err := os.MkdirAll(old, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if got := defaultDataPath(home, "vault"); got != old {
+		t.Fatal(got)
+	}
+	if got := defaultArchiveDB(home); got != filepath.Join(home, "YoyoWiki", "projects.sqlite3") {
+		t.Fatal(got)
+	}
+	if err := os.MkdirAll(current, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if got := defaultDataPath(home, "vault"); got != current {
+		t.Fatal(got)
+	}
 }

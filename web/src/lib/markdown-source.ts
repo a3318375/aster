@@ -35,7 +35,7 @@ export function markdownWriter(source: string, initial: ProseNode, serialize: Se
       let text = originals.get(node)
       if (text === undefined) {
         text = serialize(doc.type.create(null, node)).replace(/\n$/, '')
-        if (node.type.name === 'asterCallout') {
+        if (node.type.name === 'yoyowikiCallout') {
           text = text.replace(/^(> \[!flow\][^\n]*)\n>\n(?=> \d+\. )/i, '$1\n')
         }
         text = text.replace(/\n/g, eol)

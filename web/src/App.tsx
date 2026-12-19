@@ -45,14 +45,14 @@ function Workspace() {
     const next = !dark
     document.documentElement.classList.toggle('dark', next)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next ? '#141414' : '#ffffff')
-    try { localStorage.setItem('aster-theme', next ? 'dark' : 'light') } catch {}
+    try { localStorage.setItem('yoyowiki-theme', next ? 'dark' : 'light') } catch {}
     setDark(next)
   }
   const [docked, setDocked] = useState(() => {
-    try { return localStorage.getItem('aster-inspector') !== 'closed' } catch { return true }
+    try { return localStorage.getItem('yoyowiki-inspector') !== 'closed' } catch { return true }
   })
   function toggleDock() {
-    try { localStorage.setItem('aster-inspector', docked ? 'closed' : 'open') } catch {}
+    try { localStorage.setItem('yoyowiki-inspector', docked ? 'closed' : 'open') } catch {}
     setDocked(!docked)
   }
   const [contextOpen, setContextOpen] = useState(false)
@@ -191,7 +191,7 @@ function Workspace() {
   const missingDraft = dirty && !liveNote
   const activeDocError = missingDraft ? '原笔记已移动或删除。草稿保留在这里，可以下载 Markdown 副本。' : docError || listError
   const title = archive ? '项目档案' : graph ? '知识星图' : (note?.title || fileName(current))
-  useEffect(() => { document.title = (title ? title + ' · ' : '') + 'Aster' }, [title])
+  useEffect(() => { document.title = (title ? title + ' · ' : '') + 'YoyoWiki' }, [title])
   const inspector = !archive && note && doc && <Inspector notes={notes} note={note} headings={headings}
     active={activeHeading} navigate={navigate} jump={jump}/>
 
@@ -204,8 +204,8 @@ function Workspace() {
 
   return <>
     <header aria-label="工作区工具栏" className="flex h-12 shrink-0 items-center gap-2 border-b bg-sidebar px-3 sm:gap-3 sm:px-4">
-      <div className="flex items-center gap-2"><span className="aster-mark" aria-hidden="true"><i/><i/><i/><i/></span>
-        <span className="text-lg font-semibold tracking-tight">Aster</span></div>
+      <div className="flex items-center gap-2"><span className="yoyowiki-mark" aria-hidden="true"><i/><i/><i/><i/></span>
+        <span className="text-lg font-semibold tracking-tight">YoyoWiki</span></div>
       <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-5"/>
       <SidebarTrigger aria-label={open && !isMobile ? '收起目录' : '打开目录'} title={open && !isMobile ? '收起目录' : '打开目录'} className="size-8 text-muted-foreground"/>
       <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:inline-flex"><Library className="size-4"/>个人知识库</span>

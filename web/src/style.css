@@ -126,11 +126,11 @@
   .tree-folder-icon { @apply relative size-4 shrink-0; }
   .tree-folder-icon svg { @apply absolute inset-0 size-4 transition-[opacity,transform] duration-150; }
   .tree-folder-icon .folded-away { opacity: 0; transform: rotate(-8deg) scale(.85); }
-  .aster-mark { position: relative; display: inline-block; width: 24px; height: 24px; transform: rotate(10deg); }
-  .aster-mark i { position: absolute; left: 10px; width: 4px; height: 24px; border-radius: 65% 55%; background: #b49ad8; }
-  .aster-mark i:nth-child(2) { transform: rotate(45deg); }
-  .aster-mark i:nth-child(3) { transform: rotate(90deg); }
-  .aster-mark i:nth-child(4) { transform: rotate(135deg); }
+  .yoyowiki-mark { position: relative; display: inline-block; width: 24px; height: 24px; transform: rotate(10deg); }
+  .yoyowiki-mark i { position: absolute; left: 10px; width: 4px; height: 24px; border-radius: 65% 55%; background: #b49ad8; }
+  .yoyowiki-mark i:nth-child(2) { transform: rotate(45deg); }
+  .yoyowiki-mark i:nth-child(3) { transform: rotate(90deg); }
+  .yoyowiki-mark i:nth-child(4) { transform: rotate(135deg); }
   .reader { @apply min-w-0 flex-1 overflow-auto; scrollbar-color: var(--chart-4) transparent; }
   .page-column { width: min(100%, 55rem); margin-inline: auto; padding: clamp(1.5rem,4vw,3.75rem) clamp(2.5rem,3.6vw,4rem) 5rem; }
   .note-header { @apply flex flex-wrap items-center justify-between gap-x-5 gap-y-3; }

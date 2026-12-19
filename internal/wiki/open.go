@@ -22,7 +22,7 @@ func OpenVault(dir string) (*os.Root, error) {
 	if err := os.MkdirAll(parent, 0755); err != nil {
 		return nil, err
 	}
-	stage, err := os.MkdirTemp(parent, ".aster-init-")
+	stage, err := os.MkdirTemp(parent, ".yoyowiki-init-")
 	if err != nil {
 		return nil, err
 	}

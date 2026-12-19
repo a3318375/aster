@@ -14,8 +14,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"aster/internal/archive"
-	"aster/internal/wiki"
+	"yoyowiki/internal/archive"
+	"yoyowiki/internal/wiki"
 )
 
 //go:embed all:web/dist
@@ -137,6 +137,18 @@ func handlers(store *wiki.Store, projects *archive.Store) http.Handler {
 
 var version = "dev"
 
+// Resolve each default independently for upgrades with a custom vault or archive.
+func defaultDataPath(home, name string) string {
+	current := filepath.Join(home, "YoyoWiki", name)
+	if _, err := os.Lstat(current); os.IsNotExist(err) {
+		legacy := filepath.Join(home, "Aster", name)
+		if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
+			return legacy
+		}
+	}
+	return current
+}
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "backup" {
 		if err := backupCommand(os.Args[2:]); err != nil && !errors.Is(err, flag.ErrHelp) {
@@ -150,15 +162,15 @@ func main() {
 		}
 		return
 	}
-	dir := flag.String("vault", "", "Markdown 知识库目录（默认用户主目录下的 Aster/vault）")
-	archiveDB := flag.String("archive-db", "", "项目档案 SQLite 文件（默认 ~/Aster/projects.sqlite3）")
+	dir := flag.String("vault", "", "Markdown 知识库目录（默认用户主目录下的 YoyoWiki/vault）")
+	archiveDB := flag.String("archive-db", "", "项目档案 SQLite 文件（默认 ~/YoyoWiki/projects.sqlite3）")
 	projectsDir := flag.String("projects-dir", "", "手动登记时使用的项目父目录")
 	check := flag.Bool("check", false, "检查知识库双链、孤立页面和项目引用")
 	showVersion := flag.Bool("version", false, "显示版本")
 	addr := flag.String("addr", "127.0.0.1:8787", "HTTP 监听地址")
 	flag.Parse()
 	if *showVersion {
-		fmt.Println("Aster", version)
+		fmt.Println("YoyoWiki", version)
 		return
 	}
 	if *dir == "" || *archiveDB == "" {
@@ -167,7 +179,7 @@ func main() {
 			log.Fatal(err)
 		}
 		if *dir == "" {
-			*dir = filepath.Join(home, "Aster", "vault")
+			*dir = defaultDataPath(home, "vault")
 		}
 		if *archiveDB == "" {
 			*archiveDB = defaultArchiveDB(home)
@@ -201,7 +213,7 @@ func main() {
 		}
 		return
 	}
-	log.Printf("Aster http://%s  vault=%s", *addr, absolute)
+	log.Printf("YoyoWiki http://%s  vault=%s", *addr, absolute)
 	server := &http.Server{Addr: *addr, Handler: handlers(&wiki.Store{Root: root}, projects), ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServe())
 }

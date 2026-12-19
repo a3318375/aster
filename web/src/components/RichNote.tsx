@@ -97,7 +97,7 @@ function WritingSurface(props: Props) {
             if (node.type.name === 'heading' && [2, 3].includes(node.attrs.level)) {
               decorations.push(Decoration.node(pos, pos + node.nodeSize, { id: 'h-' + index++ }))
             }
-            if (node.type.name === 'asterWikiLink') {
+            if (node.type.name === 'yoyowikiWikiLink') {
               const target = String(node.attrs.target).trim()
               const path = resolveLink(target, current.current.note, current.current.notes)
               const section = target.split('#')[1]

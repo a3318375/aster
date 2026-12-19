@@ -26,5 +26,5 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           if ! gh release view "$VERSION" >/dev/null 2>&1; then
-            gh release create "$VERSION" "releases/$VERSION/"* --verify-tag --title "Aster $VERSION" --generate-notes
+            gh release create "$VERSION" "releases/$VERSION/"* --verify-tag --title "YoyoWiki $VERSION" --generate-notes
           fi

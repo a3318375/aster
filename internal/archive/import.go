@@ -175,7 +175,7 @@ func (s *Store) ingest(ctx context.Context, project int64, folder string, reader
 			switch typ {
 			case "session":
 				agent, sourceID, start = "pi", str(item["id"]), str(item["timestamp"])
-			case "aster_session":
+			case "yoyowiki_session", "aster_session":
 				agent, sourceID, start = strings.TrimSpace(str(item["agent"])), str(item["id"]), str(item["timestamp"])
 				title = shortTitle(str(item["title"]))
 			case "session_meta":
@@ -205,7 +205,7 @@ func (s *Store) ingest(ctx context.Context, project int64, folder string, reader
 			if err != nil {
 				return Receipt{}, err
 			}
-		} else if typ == "session" || typ == "session_meta" || typ == "aster_session" {
+		} else if typ == "session" || typ == "session_meta" || typ == "yoyowiki_session" || typ == "aster_session" {
 			// Codex can emit updated metadata for the same session.
 			if agent != "codex" || typ != "session_meta" || str(obj(item["payload"])["id"]) != sourceID {
 				return Receipt{}, bad("一个文件只能包含一个会话")

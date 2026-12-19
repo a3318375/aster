@@ -6,13 +6,19 @@
 <meta name="theme-color" content="#ffffff" />
 <script>
 try {
-  if (localStorage.getItem('aster-theme') === 'dark') {
+  for (const key of ['theme', 'inspector']) {
+    const previous = localStorage.getItem('aster-' + key)
+    if (previous !== null && localStorage.getItem('yoyowiki-' + key) === null) {
+      localStorage.setItem('yoyowiki-' + key, previous)
+    }
+  }
+  if (localStorage.getItem('yoyowiki-theme') === 'dark') {
     document.documentElement.classList.add('dark')
     document.querySelector('meta[name="theme-color"]').content = '#141414'
   }
 } catch {}
 </script>
-<title>Aster · 个人知识库</title>
+<title>YoyoWiki · 个人知识库</title>
 </head>
 <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

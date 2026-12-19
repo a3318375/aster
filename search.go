@@ -1,11 +1,11 @@
 package main
 
 import (
-	"aster/internal/archive"
-	"aster/internal/wiki"
 	"net/http"
 	"strings"
 	"unicode/utf8"
+	"yoyowiki/internal/archive"
+	"yoyowiki/internal/wiki"
 )
 
 type noteHit struct {

@@ -4,7 +4,7 @@ import type { MarkdownNode } from '@milkdown/kit/transformer'
 import type { Handle } from 'mdast-util-to-markdown'
 import wikiLinkPlugin from 'remark-wiki-link'
 
-const wikiSyntax = $remark('asterWikiSyntax', () => function () {
+const wikiSyntax = $remark('yoyowikiWikiSyntax', () => function () {
   wikiLinkPlugin.call(this, { aliasDivider: '|' })
   // Keep the plugin's escaping, including for formatted links inside a table cell.
   const handlers = this.data().toMarkdownExtensions!.at(-1)!.handlers as Record<string, Handle>
@@ -15,7 +15,7 @@ const wikiSyntax = $remark('asterWikiSyntax', () => function () {
   }
 })
 
-const wikiLink = $node('asterWikiLink', () => ({
+const wikiLink = $node('yoyowikiWikiLink', () => ({
   group: 'inline', inline: true, atom: true,
   attrs: { target: {}, alias: {} },
   toDOM: ({ attrs }) => ['a', { 'data-wiki': attrs.target, href: '#', title: attrs.target }, attrs.alias],
@@ -30,7 +30,7 @@ const wikiLink = $node('asterWikiLink', () => ({
     },
   },
   toMarkdown: {
-    match: node => node.type.name === 'asterWikiLink',
+    match: node => node.type.name === 'yoyowikiWikiLink',
     runner: (state, node) => state.addNode('wikiLink', undefined, node.attrs.target, { data: { alias: node.attrs.alias } }),
   },
 }))
@@ -41,10 +41,10 @@ const completeLink = $inputRule(ctx => new InputRule(/(?<!\\)\[\[([^\[\]|\n]+?)(
 }))
 
 // Keep the marker in the file and the note's title and list editable in the document.
-const calloutSyntax = $remark('asterCalloutSyntax', () => function () {
+const calloutSyntax = $remark('yoyowikiCalloutSyntax', () => function () {
   const data = this.data()
   const extensions = data.toMarkdownExtensions ??= []
-  extensions.push({ handlers: { asterMarker: (node: { value: string }) => node.value } } as typeof extensions[number])
+  extensions.push({ handlers: { yoyowikiMarker: (node: { value: string }) => node.value } } as typeof extensions[number])
   function transform(node: MarkdownNode) {
     const paragraph = node.children?.[0]
     const lead = paragraph?.children?.[0]
@@ -52,7 +52,7 @@ const calloutSyntax = $remark('asterCalloutSyntax', () => function () {
       const text = String(lead.value)
       const marker = /^\[!(note|flow)\](?=\s|$)/i.exec(text)
       if (marker) {
-        node.type = 'asterCallout'
+        node.type = 'yoyowikiCallout'
         node.marker = marker[0]
         lead.value = text.slice(marker[0].length)
         if (!lead.value) paragraph.children!.shift()
@@ -63,19 +63,19 @@ const calloutSyntax = $remark('asterCalloutSyntax', () => function () {
   return tree => { transform(tree as unknown as MarkdownNode) }
 })
 
-const callout = $node('asterCallout', () => ({
+const callout = $node('yoyowikiCallout', () => ({
   group: 'block', content: 'paragraph block*', defining: true,
   attrs: { marker: { default: '[!NOTE]' } },
   toDOM: ({ attrs }) => ['aside', { 'data-callout': attrs.marker.slice(2, -1).toLowerCase(), 'data-marker': attrs.marker }, 0],
   parseDOM: [{ tag: 'aside[data-marker]', getAttrs: el => ({ marker: el.dataset.marker }) }],
   parseMarkdown: {
-    match: node => node.type === 'asterCallout',
+    match: node => node.type === 'yoyowikiCallout',
     runner: (state, node, type) => state.openNode(type, { marker: node.marker }).next(node.children!).closeNode(),
   },
   toMarkdown: {
-    match: node => node.type.name === 'asterCallout',
+    match: node => node.type.name === 'yoyowikiCallout',
     runner: (state, node) => {
-      state.openNode('blockquote').openNode('paragraph').addNode('asterMarker', undefined, node.attrs.marker)
+      state.openNode('blockquote').openNode('paragraph').addNode('yoyowikiMarker', undefined, node.attrs.marker)
       const first = node.firstChild!
       if (first.textContent && !/^\s/.test(first.textContent)) state.addNode('text', undefined, ' ')
       state.next(first.content).closeNode()

@@ -181,7 +181,7 @@ func (s *Store) Register(mux *http.ServeMux) {
 			return nil, problem{415, "需要 application/x-ndjson 会话文件"}
 		}
 		// Receive slow LAN uploads before acquiring the SQLite write lock.
-		tmp, err := os.CreateTemp("", "aster-import-*")
+		tmp, err := os.CreateTemp("", "yoyowiki-import-*")
 		if err != nil {
 			return nil, err
 		}

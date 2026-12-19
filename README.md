@@ -1,27 +1,31 @@
-# Aster
+# YoyoWiki
 
-Aster 是一个以 Markdown 文件为存储的个人 LLM Wiki。浏览器用来阅读、就地编辑和探索双链，个人助手可以直接在同一知识库目录中维护笔记。维护方式参考 [Andrej Karpathy 的 LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)。
+YoyoWiki 是一个以 Markdown 文件为存储的个人 LLM Wiki。浏览器用来阅读、就地编辑和探索双链，个人助手可以直接在同一知识库目录中维护笔记。维护方式参考 [Andrej Karpathy 的 LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)。
+
+## 从 Aster 升级
+
+先停止旧程序。新版本优先使用 `~/YoyoWiki/` 下的 `vault` 和 `projects.sqlite3`。如果其中一项不存在，会继续使用 `~/Aster/` 下对应的旧数据。要统一目录名，可在新目录尚不存在时将旧目录重命名为 `YoyoWiki`。自定义的 `-vault` 和 `-archive-db` 参数仍然有效。请同步更新启动命令和备份任务，并在知识库的 `.gitignore` 中加入 `.yoyowiki-*`。
 
 ## 下载和运行
 
-从 [GitHub Releases](https://github.com/a3318375/aster/releases/latest) 下载适合电脑的压缩包并解压。普通 Intel 或 AMD 电脑选 x64，Apple 芯片的 Mac 选 macos-arm64。
+从 [GitHub Releases](https://github.com/a3318375/yoyowiki/releases/latest) 下载适合电脑的压缩包并解压。普通 Intel 或 AMD 电脑选 x64，Apple 芯片的 Mac 选 macos-arm64。
 
-- **Windows** 双击解压后的 `aster.exe`，保持控制台窗口打开。
-- **macOS / Linux** 在解压出的 `aster` 目录内运行 `./aster`。
+- **Windows** 双击解压后的 `yoyowiki.exe`，保持控制台窗口打开。
+- **macOS / Linux** 在解压出的 `yoyowiki` 目录内运行 `./yoyowiki`。
 
-用浏览器打开 <http://127.0.0.1:8787>。第一次运行会在用户主目录下创建 `Aster/vault`，其中 `灵感/` 放个人手稿，`wiki/` 放助手维护的文章。升级时替换可执行文件即可。每个发行包包含编译好的网页、字体和 Go 后端。
+用浏览器打开 <http://127.0.0.1:8787>。第一次运行会在用户主目录下创建 `YoyoWiki/vault`，其中 `灵感/` 放个人手稿，`wiki/` 放助手维护的文章。升级时替换可执行文件即可。每个发行包包含编译好的网页、字体和 Go 后端。
 
 ## 安装到 Linux 内网服务器
 
-用平时管理笔记的账号，在解压目录中启动 Aster。把示例 IP 换成服务器自己的局域网地址。
+用平时管理笔记的账号，在解压目录中启动 YoyoWiki。把示例 IP 换成服务器自己的局域网地址。
 
 ```sh
-./aster -addr 192.168.1.10:8787
+./yoyowiki -addr 192.168.1.10:8787
 ```
 
 在同一局域网的电脑上打开该地址。服务默认监听本机，绑定局域网地址后，同网段可访问此服务的设备都可以读写可编辑笔记。退出可按 Ctrl+C。
 
-服务器上的默认知识库同样是 `~/Aster/vault`。可以把这个目录作为私有 Git 仓库，让 Pi 和 Codex 在里面维护文章。如果文章已经放在别处，启动时用 `-vault` 指向已有目录即可。
+服务器上的默认知识库同样是 `~/YoyoWiki/vault`。可以把这个目录作为私有 Git 仓库，让 Pi 和 Codex 在里面维护文章。如果文章已经放在别处，启动时用 `-vault` 指向已有目录即可。
 
 ## 项目档案
 
@@ -31,22 +35,22 @@ Aster 是一个以 Markdown 文件为存储的个人 LLM Wiki。浏览器用来�
 
 按 Ctrl/Cmd + K 搜笔记正文、标题、项目资料和历史对话。搜索按字面匹配，支持一两个汉字的短词。对话结果直达消息，点击气泡旁的序号可复制浏览器地址作为引用。项目详情页底部可将项目并入另一项目，单条主会话也可连同子会话移动，原链接保留。只有没有会话和历史引用的空项目可删除。
 
-数据库默认位于 `~/Aster/projects.sqlite3`，独立于 Markdown 知识库。用 `-archive-db` 可指定其他位置。可选的 `-projects-dir /path/to/projects` 启用「从目录登记」，点击时把直接子目录登记为项目，跳过隐藏目录和符号链接。也可以只登记自己选定的项目路径。
+数据库默认位于 `~/YoyoWiki/projects.sqlite3`，独立于 Markdown 知识库。用 `-archive-db` 可指定其他位置。可选的 `-projects-dir /path/to/projects` 启用「从目录登记」，点击时把直接子目录登记为项目，跳过隐藏目录和符号链接。也可以只登记自己选定的项目路径。
 
 ### 手动归档
 
 在网页打开项目，点击「归档会话」，选择 Pi 或 Codex 原生 JSONL 文件。网页单个文件最大 128 MiB。服务器上的文件可用同一个可执行程序直接归档，包括超过网页上传上限的文件。下面的两个路径分别换成实际的项目目录和会话文件。
 
 ```sh
-aster archive -project /path/to/projects/my-app /path/to/session.jsonl
+yoyowiki archive -project /path/to/projects/my-app /path/to/session.jsonl
 ```
 
 命令首次导入时按文件夹登记项目。服务使用自定义数据库时，给命令传入相同的 `-archive-db`。命令与网页都从文件头读取 Agent 和会话 ID。重复导入同一份快照可安全重试，追加后的会话只补新增记录。遇到内容分叉、较短的快照或无效 JSON，整次导入回滚。所有导入都由人或 Agent 显式发起。
 
-其他 Agent 可使用通用 JSONL 格式，每行一个 JSON 对象。未知事件和消息的扩展字段也随原始记录保存。
+其他 Agent 可使用通用 JSONL 格式，每行一个 JSON 对象。旧文件头 `aster_session` 仍可导入，续传时保留原文件头。未知事件和消息的扩展字段也随原始记录保存。
 
 ```jsonl
-{"type":"aster_session","agent":"my-agent","id":"session-001","title":"项目交接","timestamp":"2026-01-01T09:00:00Z"}
+{"type":"yoyowiki_session","agent":"my-agent","id":"session-001","title":"项目交接","timestamp":"2026-01-01T09:00:00Z"}
 {"type":"message","role":"user","content":"这次改了什么？"}
 {"type":"message","role":"assistant","content":"已将导入改为事务写入。"}
 ```
@@ -65,13 +69,13 @@ ORDER BY r.seq;
 
 ### 档案快照与知识库巡检
 
-使用 `aster backup ~/backups/projects.sqlite3` 保存独立快照。可在目标路径前用 `-archive-db` 指定源库。程序在写出后检查 SQLite 完整性和外键，再替换目标快照。恢复前先用 `aster -archive-db ~/backups/projects.sqlite3 -vault ~/Aster/vault -check` 检查关联，停服后再用已验证的快照替换数据库。快照包含原始会话，保存在受限目录中。
+使用 `yoyowiki backup ~/backups/projects.sqlite3` 保存独立快照。可在目标路径前用 `-archive-db` 指定源库。程序在写出后检查 SQLite 完整性和外键，再替换目标快照。恢复前先用 `yoyowiki -archive-db ~/backups/projects.sqlite3 -vault ~/YoyoWiki/vault -check` 检查关联，停服后再用已验证的快照替换数据库。快照包含原始会话，保存在受限目录中。
 
-`aster -check` 检查断链、Wiki 无入链页面、项目关联和档案引用并退出。使用自定义位置时和启动服务一样传入 `-vault` 和 `-archive-db`。检查结果供人工或 Agent 复核。
+`yoyowiki -check` 检查断链、Wiki 无入链页面、项目关联和档案引用并退出。使用自定义位置时和启动服务一样传入 `-vault` 和 `-archive-db`。检查结果供人工或 Agent 复核。
 
 ## 开发与发布
 
-修改源码时需要 Node.js 22.12+、npm 和 Go 1.26+。`make build` 生成 `bin/aster`，`make run` 使用项目下的 `vault/` 和 `bin/dev-projects.sqlite3` 作为开发数据。开发前端时运行 `npm ci`，分别启动 `go run . -vault ./vault -archive-db ./bin/dev-projects.sqlite3` 和 `npm run dev`。Vite 将 API 请求代理到本机 8787 端口。
+修改源码时需要 Node.js 22.12+、npm 和 Go 1.26+。`make build` 生成 `bin/yoyowiki`，`make run` 使用项目下的 `vault/` 和 `bin/dev-projects.sqlite3` 作为开发数据。开发前端时运行 `npm ci`，分别启动 `go run . -vault ./vault -archive-db ./bin/dev-projects.sqlite3` 和 `npm run dev`。Vite 将 API 请求代理到本机 8787 端口。
 
 推送 `v1.2.3` 形式的 Git 标签会触发 Release 工作流，生成 Windows、macOS、Linux 的 x64 和 arm64 压缩包及 SHA256SUMS。维护者也可以在安装了 Python 3.11+ 的构建机上运行 `make release VERSION=v1.2.3`，成品在 `releases/v1.2.3/`。发行包只包含程序、说明和许可证，首次运行的通用内容来自 `internal/wiki/starter/`。
 

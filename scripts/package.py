@@ -1,4 +1,4 @@
-"""Build Aster's standalone release archives on a Linux/macOS build host."""
+"""Build YoyoWiki's standalone release archives on a Linux/macOS build host."""
 import hashlib
 import json
 import os
@@ -39,7 +39,7 @@ for module in modules:
 checksums = []
 with tempfile.TemporaryDirectory(dir=output) as tmp:
     stage = Path(tmp)
-    app = stage / "aster"
+    app = stage / "yoyowiki"
     (app / "licenses").mkdir(parents=True)
     shutil.copy2("LICENSE", app)
     shutil.copy2("README.md", app)
@@ -48,10 +48,10 @@ with tempfile.TemporaryDirectory(dir=output) as tmp:
     for platform, label in [("linux", "linux"), ("darwin", "macos"), ("windows", "windows")]:
         for arch, cpu in [("amd64", "x64"), ("arm64", "arm64")]:
             windows = platform == "windows"
-            binary = app / ("aster.exe" if windows else "aster")
+            binary = app / ("yoyowiki.exe" if windows else "yoyowiki")
             subprocess.run(["go", "build", "-buildvcs=false", "-trimpath", "-ldflags", f"-s -w -X main.version={version}", "-o", str(binary), "."],
                            env={**os.environ, "CGO_ENABLED": "0", "GOOS": platform, "GOARCH": arch}, check=True)
-            archive = stage / (f"aster-{label}-{cpu}" + (".zip" if windows else ".tar.gz"))
+            archive = stage / (f"yoyowiki-{label}-{cpu}" + (".zip" if windows else ".tar.gz"))
             if windows:
                 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
                     for item in sorted(app.rglob("*")):
@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(dir=output) as tmp:
                             bundle.write(item, item.relative_to(stage))
             else:
                 with tarfile.open(archive, "w:gz") as bundle:
-                    bundle.add(app, arcname="aster")
+                    bundle.add(app, arcname="yoyowiki")
             binary.unlink()
             with archive.open("rb") as data:
                 digest = hashlib.file_digest(data, "sha256").hexdigest()

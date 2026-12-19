@@ -311,3 +311,25 @@ func TestBackfillSearchMoveAndBackup(t *testing.T) {
 		t.Fatal("lost historical link")
 	}
 }
+
+func TestPortableSessionHeaders(t *testing.T) {
+	root := t.TempDir()
+	s, err := Open(filepath.Join(root, "archive.sqlite3"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.DB.Close()
+	for _, typ := range []string{"yoyowiki_session", "aster_session"} {
+		header := fmt.Sprintf(`{"type":%q,"agent":"agent","id":%q}`, typ, typ) + "\n"
+		body := header + `{"type":"message","role":"user","content":"hello"}` + "\n"
+		for _, want := range []int{2, 0} {
+			got, err := s.ingest(t.Context(), 0, root, strings.NewReader(body))
+			if err != nil || got.Added != want {
+				t.Fatalf("%s: %+v, %v", typ, got, err)
+			}
+		}
+		if _, err := s.ingest(t.Context(), 0, root, strings.NewReader(body+header)); err == nil {
+			t.Fatalf("accepted two %s headers", typ)
+		}
+	}
+}

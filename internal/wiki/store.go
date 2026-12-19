@@ -194,7 +194,7 @@ func (s *Store) Write(name, content, expected string, create bool) (Document, er
 	if _, err := rand.Read(token[:]); err != nil {
 		return Document{}, err
 	}
-	tmp := path.Join(dir, ".aster-"+hex.EncodeToString(token[:]))
+	tmp := path.Join(dir, ".yoyowiki-"+hex.EncodeToString(token[:]))
 	f, err := s.Root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return Document{}, err

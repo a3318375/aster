@@ -3,10 +3,10 @@
 build:
 	npm ci
 	npm run build
-	go build -o bin/aster .
+	go build -o bin/yoyowiki .
 
 run: build
-	./bin/aster -vault ./vault -archive-db ./bin/dev-projects.sqlite3
+	./bin/yoyowiki -vault ./vault -archive-db ./bin/dev-projects.sqlite3
 
 test:
 	go test ./...
