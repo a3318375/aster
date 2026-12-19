@@ -135,7 +135,7 @@ function Workspace() {
   }, [flush])
   const headings = useMemo(() => headingsFor(doc?.text || ''), [doc?.text])
   function jump(h: Heading) {
-    document.getElementById(h.id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    document.getElementById(h.id)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
     setActiveHeading(h.id)
     setContextOpen(false)
   }
@@ -203,22 +203,26 @@ function Workspace() {
   </Button>
 
   return <>
-    <header aria-label="工作区工具栏" className="flex h-12 shrink-0 items-center gap-2 border-b bg-sidebar px-3 sm:gap-3 sm:px-4">
-      <div className="flex items-center gap-2"><span className="yoyowiki-mark" aria-hidden="true"><i/><i/><i/><i/></span>
-        <span className="text-lg font-semibold tracking-tight">YoyoWiki</span></div>
-      <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-5"/>
-      <SidebarTrigger aria-label={open && !isMobile ? '收起目录' : '打开目录'} title={open && !isMobile ? '收起目录' : '打开目录'} className="size-8 text-muted-foreground"/>
-      <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:inline-flex"><Library className="size-4"/>个人知识库</span>
-      <Button variant="outline" size="sm" aria-label="全局搜索" className="ml-auto gap-2 text-muted-foreground" onClick={() => {
+    <header aria-label="工作区工具栏" className="workspace-bar flex shrink-0 items-center gap-1 border-b bg-background pr-1 sm:gap-3 sm:pr-4">
+      <div className="flex h-full shrink-0 items-center gap-2 pl-3 md:w-(--sidebar-width) md:gap-2.5 md:border-r md:px-5">
+        <span className="yoyowiki-mark" aria-hidden="true"><i/><i/><i/><i/></span>
+        <span className="wordmark">YoyoWiki</span>
+        <SidebarTrigger aria-label={open && !isMobile ? '收起目录' : '打开目录'} title={open && !isMobile ? '收起目录' : '打开目录'} className="ml-auto size-9 text-muted-foreground"/>
+      </div>
+      <div className="hidden min-w-0 items-center gap-2 pl-2 text-sm text-muted-foreground md:flex">
+        <Library className="size-4 shrink-0"/><span className="shrink-0">个人知识库</span>
+        {title && <><span aria-hidden="true" className="mx-1 text-chart-3">/</span><span className="truncate text-foreground">{title}</span></>}
+      </div>
+      <Button variant="ghost" size="sm" aria-label="全局搜索" className="ml-auto gap-2 text-muted-foreground sm:w-52 sm:justify-start sm:border sm:bg-muted/60" onClick={() => {
         setOpenMobile(false); setContextOpen(false); setDialog({ kind: 'search', name: '' })
       }}><Search/><span className="hidden sm:inline">全局搜索</span>
-        <Kbd className="ml-3 hidden sm:inline-flex">{/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'} K</Kbd></Button>
+        <Kbd className="ml-auto hidden border bg-background sm:inline-flex">{/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'} K</Kbd></Button>
       <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={dark ? '切换到日间主题' : '切换到夜间主题'}
         title={dark ? '切换到日间主题' : '切换到夜间主题'}>{dark ? <Sun/> : <Moon/>}</Button>
       {inspector && (wide ? contextButton : <Sheet modal={isMobile} open={contextOpen} onOpenChange={setContextOpen}>
         <SheetTrigger asChild>{contextButton}</SheetTrigger>
         <SheetContent side="right" showCloseButton={false} aria-describedby={undefined}
-          className="w-80 max-w-[calc(100vw-3rem)] gap-0 bg-sidebar data-[state=open]:duration-200 data-[state=closed]:duration-150 md:top-12 md:h-[calc(100dvh-3rem)]">
+          className="w-80 max-w-[calc(100vw-3rem)] gap-0 bg-sidebar data-[state=open]:duration-200 data-[state=closed]:duration-150 md:top-(--bar-height) md:h-[calc(100dvh-var(--bar-height))]">
           <div className="flex h-12 shrink-0 items-center justify-between border-b px-3 md:sr-only">
             <SheetTitle className="text-sm">笔记上下文</SheetTitle>
             {isMobile && <SheetClose asChild><Button variant="ghost" size="icon-sm" aria-label="收起笔记侧栏" title="收起笔记侧栏"><PanelRightClose/></Button></SheetClose>}
@@ -258,7 +262,10 @@ function Workspace() {
             setActiveHeading(at?.id || headings[0]?.id || '')
           }}>
             <div className={graph ? 'graph-column' : 'page-column'}>
-              {(graph || !note || !doc) && <header className="note-header"><h1 className="article-title">{title || '个人知识库'}</h1></header>}
+              {graph ? <header className="graph-heading">
+                <span className="eyebrow" lang="en">Star map</span><h1 className="article-title">{title}</h1>
+              </header> : note && doc ? <div className="eyebrow mb-3" lang="en">Note</div> :
+                <header className="note-header"><h1 className="article-title">{title || '个人知识库'}</h1></header>}
               {graph ? <Suspense fallback={<div className="state">正在绘制星图…</div>}><StarMap focus={graphFocus.current} notes={notes} navigate={navigate}/></Suspense> :
                 note && doc ? (note.readOnly ? <InlineNote key={current} note={note} content={doc.text} dark={dark} autoFocus={false}
                   onChange={change} onSave={flush} navigate={navigate} missing={newNote}/> :
@@ -275,7 +282,7 @@ function Workspace() {
           </div>}
         </div>}
         <footer className="statusbar">
-          <span>{listError ? '连接异常' : loaded ? '知识库已连接' : '连接中'}</span><Separator orientation="vertical"/>
+          <span><i aria-hidden="true" className={listError ? 'size-2 bg-destructive' : loaded ? 'size-2 bg-foreground' : 'size-2 border border-current'}/>{listError ? '连接异常' : loaded ? '知识库已连接' : '连接中'}</span><Separator orientation="vertical"/>
           <span><FolderClosed/>{notes.length} 篇笔记</span><span className="status-edges"><GitFork/>{edges} 条链接</span>
           <div className="flex-1"/>{!graph && doc && note && !note.readOnly && <span role="status">{dirty ? <PencilLine/> : <CheckCheck/>}{saving ? '保存中' : dirty ? docError ? '保存失败' : '待保存' : '已保存'}</span>}
         </footer>

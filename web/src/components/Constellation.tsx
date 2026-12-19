@@ -12,7 +12,7 @@ import type { GraphProps } from './Graph'
 const skyURL = new URL('../assets/milky-way.webp', import.meta.url).href
 
 type Props = GraphProps & { onContextLost: () => void }
-type Star = { id: string; title: string }
+type Star = { id: string; title: string; label?: HTMLAnchorElement }
 type Size = { width: number; height: number }
 
 function glowTexture() {
@@ -64,14 +64,17 @@ function Scene({ notes, focus, navigate, onContextLost, width, height }: Props &
     canvas.addEventListener('webglcontextlost', lost)
     return () => canvas.removeEventListener('webglcontextlost', lost)
   }, [])
+  const [marker] = useState(() => getComputedStyle(document.documentElement).getPropertyValue('--marker').trim())
   const nodeObject = useCallback((node: Star) => {
     const current = node.id === focus
-    const color = current ? '#fff1ce' : '#d4e7ff'
+    const color = current ? marker : '#d4e7ff'
     const star = new Sprite(new SpriteMaterial({ map: glow, color, transparent: true, depthWrite: false }))
-    star.scale.setScalar(current ? 10 : 7.5)
+    star.scale.setScalar(current ? 13 : 8)
+    node.label = undefined
     if (current || notes.length <= 36) {
       const anchor = document.createElement('a')
-      anchor.className = 'star-label'
+      node.label = anchor
+      anchor.className = current ? 'star-label current' : 'star-label'
       anchor.href = noteHref(node.id)
       anchor.title = node.title
       anchor.textContent = node.title
@@ -86,13 +89,42 @@ function Scene({ notes, focus, navigate, onContextLost, width, height }: Props &
       return label
     }
     return star
-  }, [focus, notes.length, glow])
+  }, [focus, notes.length, glow, marker])
+  // Recheck projected titles after camera movement, keeping the current note first.
+  useEffect(() => {
+    if (notes.length > 36) return
+    const controls = graph.current!.controls() as OrbitControls
+    const layer = labels[0].domElement
+    let pending = 0
+    function arrange() {
+      pending = 0
+      const entries = Array.from(layer.querySelectorAll<HTMLElement>('.star-label'), el =>
+        ({ el, rect: el.getBoundingClientRect(), current: el.classList.contains('current') }))
+      const used: DOMRect[] = []
+      for (const {el, rect} of entries.sort((a, b) => Number(b.current) - Number(a.current))) {
+        if (!rect.width) continue
+        const overlaps = used.some(other => rect.right + 6 > other.left && rect.left < other.right + 6 &&
+          rect.bottom + 4 > other.top && rect.top < other.bottom + 4)
+        el.style.visibility = overlaps ? 'hidden' : ''
+        if (!overlaps) used.push(rect)
+      }
+    }
+    function queue() { if (!pending) pending = requestAnimationFrame(arrange) }
+    const observer = new ResizeObserver(queue)
+    observer.observe(layer)
+    controls.addEventListener('change', queue)
+    return () => {
+      controls.removeEventListener('change', queue)
+      observer.disconnect()
+      cancelAnimationFrame(pending)
+    }
+  }, [labels, notes, focus])
   const fit = useCallback(() => {
     const g = graph.current
     if (!g) return
     if (data.nodes.length === 1) g.cameraPosition({ x: 0, y: 0, z: 90 }, { x: 0, y: 0, z: 0 })
-    else g.zoomToFit(0, Math.min(90, width * .16, height * .18))
-  }, [data, width, height])
+    else g.zoomToFit(0, Math.min(90, height * .18))
+  }, [data, height])
   const settled = useRef<typeof data | null>(null)
   const frame = useRef(0)
   // Wait until the force layout has copied its positions into the scene.
@@ -105,9 +137,16 @@ function Scene({ notes, focus, navigate, onContextLost, width, height }: Props &
     })
   }, [data, fit])
   useEffect(() => {
-    if (settled.current === data) fit()
-    return () => cancelAnimationFrame(frame.current)
-  }, [data, fit])
+    // The renderer updates its camera aspect after React passes the new size.
+    const observer = new ResizeObserver(() => {
+      if (settled.current === data) fit()
+    })
+    observer.observe(labels[0].domElement)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame.current)
+    }
+  }, [data, fit, labels])
   function zoom(factor: number) {
     const g = graph.current!
     const target = (g.controls() as OrbitControls).target
@@ -119,14 +158,14 @@ function Scene({ notes, focus, navigate, onContextLost, width, height }: Props &
       extraRenderers={labels} backgroundColor="rgba(0,0,0,0)" showNavInfo={false}
       warmupTicks={72} cooldownTicks={1} onEngineStop={fitAfterLayout} enableNodeDrag={false}
       nodeThreeObject={nodeObject} nodeLabel={node => {
-        if (notes.length <= 36 || node.id === focus) return ''
+        if (node.label && node.label.style.visibility !== 'hidden') return ''
         const span = document.createElement('span')
         span.textContent = node.title
         return span.outerHTML
       }}
       linkColor="#bfcee1" linkOpacity={.48}
       onNodeClick={node => routes.current.navigate(node.id)}/>
-    <ButtonGroup className="absolute right-3 bottom-3 z-10 bg-card" aria-label="星图视图">
+    <ButtonGroup className="absolute right-5 bottom-5 z-10 bg-card md:right-8 md:bottom-8" aria-label="星图视图">
       <Button variant="outline" size="icon-sm" aria-label="放大" title="放大" onClick={() => zoom(.8)}><Plus/></Button>
       <Button variant="outline" size="icon-sm" aria-label="缩小" title="缩小" onClick={() => zoom(1.25)}><Minus/></Button>
       <Button variant="outline" size="icon-sm" aria-label="适应窗口" title="适应窗口" onClick={fit}><Focus/></Button>

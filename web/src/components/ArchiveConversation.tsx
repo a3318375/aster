@@ -7,6 +7,7 @@ import { api, errorText } from '@/lib/wiki'
 import { cn } from '@/lib/utils'
 import { agentName, archiveDate, type ArchiveSession } from '@/lib/archive'
 import { Button } from './ui/button'
+import { Badge } from './ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 
@@ -18,15 +19,17 @@ const markdownComponents = {
   img: ({alt}: {alt?: string}) => <span>{alt || '图片'}</span>,
   table: ({children}: {children?: React.ReactNode}) => <div className="overflow-x-auto"><table>{children}</table></div>,
 }
-const rawText = 'max-h-96 overflow-auto whitespace-pre-wrap rounded-lg bg-muted px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]'
+const rawText = 'max-h-96 overflow-auto whitespace-pre-wrap bg-muted px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]'
 
 // Adapted from beUI Message and Message Bubble (see licenses/beui.txt).
 const MessageRow = memo(function MessageRow({message: m, agent, raw, path, selected}: {message: Message; agent: string; raw: boolean; path: string; selected: boolean}) {
   const user = m.role === 'user'
   const speaker = m.role === 'assistant' ? agentName(agent) : roles[m.role] || m.role
   const time = m.at && <time dateTime={m.at}>{archiveDate(m.at)}</time>
-  if (raw) return <article className="grid min-w-0 gap-1.5">
-    <header className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">#{m.seq} · {m.role} {time}</header>
+  if (raw) return <article data-anchor={selected ? 'selected' : undefined} className="grid min-w-0 gap-1.5">
+    <header className="flex flex-wrap items-center gap-2 font-display text-xs text-muted-foreground tabular-nums">
+      <Badge variant={selected ? 'default' : 'secondary'} className={selected ? 'bg-marker text-marker-foreground' : undefined}>#{m.seq}</Badge>{m.role} {time}
+    </header>
     <pre className={rawText}>{m.text}</pre>
   </article>
   if (m.kind === 'tool' || m.role === 'developer' || m.role === 'system') return <Collapsible>
@@ -35,9 +38,14 @@ const MessageRow = memo(function MessageRow({message: m, agent, raw, path, selec
     <CollapsibleContent><pre className={rawText}>{m.text}</pre></CollapsibleContent>
   </Collapsible>
   return <article data-anchor={selected ? 'selected' : undefined} data-slot="message" data-from={m.role} className={cn('flex min-w-0 flex-col gap-1.5', user ? 'items-end' : 'items-start')}>
-    <header className="flex items-center gap-2 text-xs text-muted-foreground"><span className="font-medium">{speaker}</span>{time}<a className="hover:underline" title="此条消息的永久链接" href={path+'/'+m.seq}>#{m.seq}</a></header>
-    <div data-slot="message-bubble-content" className={cn('min-w-0 max-w-[92%] rounded-2xl px-4 py-2.5 leading-7 [overflow-wrap:anywhere] sm:max-w-[85%]',
-      selected && 'ring-2 ring-ring', user ? 'rounded-ee-md bg-secondary whitespace-pre-wrap' : 'archive-markdown rounded-es-md border bg-background')}>
+    <header className="flex flex-wrap items-center gap-2 font-display text-xs text-muted-foreground tabular-nums">
+      <Badge variant="record" asChild>
+        <a aria-current={selected ? 'location' : undefined} title="此条消息的永久链接" href={path+'/'+m.seq}>#{m.seq}</a>
+      </Badge>
+      <span className="text-sm font-semibold text-foreground">{speaker}</span>{time}
+    </header>
+    <div data-slot="message-bubble-content" className={cn('min-w-0 max-w-[96%] leading-7 [overflow-wrap:anywhere] sm:max-w-[85%]',
+      selected && 'border-l-3 border-foreground pl-3', user ? 'bg-secondary px-4 py-2.5 whitespace-pre-wrap' : 'archive-markdown')}>
       {user ? m.text : <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{m.text}</Markdown>}
     </div>
   </article>
@@ -106,13 +114,14 @@ export default function ArchiveConversation({projectID, sessionID, focus}: {proj
   const [raw, setRaw] = useState(false)
   const viewport = useRef<HTMLDivElement>(null)
   return <div ref={viewport} className="min-h-0 flex-1 overflow-y-auto">
-    <section aria-label="会话档案" className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-7 sm:px-10 sm:py-12">
+    <section aria-label="会话档案" className="archive-page">
       <nav aria-label="项目档案路径" className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
         <a className="hover:underline" href="#projects">项目档案</a><ChevronRight className="size-3.5"/>
         <a className="hover:underline" href={'#projects/'+(header?.project.id ?? projectID)}>{header?.project.name || '项目'}</a></nav>
-      {header && <header className="min-w-0"><h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{header.session.title}</h1>
-        <p className="mt-2 break-all text-sm text-muted-foreground">{agentName(header.session.agent)} · {archiveDate(header.session.started || header.session.archived)} · 会话 ID <code>{header.session.sessionId}</code></p></header>}
-      <div className="flex flex-wrap items-center justify-between gap-2"><ToggleGroup aria-label="记录视图" type="single" variant="outline" value={raw ? 'all' : 'dialogue'} onValueChange={value => {
+      {header && <header className="min-w-0"><div className="eyebrow mb-3" lang="en">Conversation</div>
+        <h1 className="article-title">{header.session.title}</h1>
+        <p className="mt-3 break-all font-display text-sm text-muted-foreground tabular-nums">{agentName(header.session.agent)} · {archiveDate(header.session.started || header.session.archived)} · 会话 ID <code>{header.session.sessionId}</code></p></header>}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-4"><ToggleGroup aria-label="记录视图" type="single" variant="outline" value={raw ? 'all' : 'dialogue'} onValueChange={value => {
         if (value) {setRaw(value === 'all'); viewport.current?.scrollTo(0,0)}
       }}><ToggleGroupItem value="dialogue">对话</ToggleGroupItem><ToggleGroupItem value="all">原始记录</ToggleGroupItem></ToggleGroup>
       {header && header.session.kind === 'main' && <ArchiveAction project={header.project} session={header.session.id}/>}</div>

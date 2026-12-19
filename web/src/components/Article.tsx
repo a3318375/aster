@@ -7,11 +7,10 @@ import { visit } from 'unist-util-visit'
 import { toString } from 'mdast-util-to-string'
 import type { Root, RootContent, PhrasingContent, Text } from 'mdast'
 import type { Element, ElementContent, Root as HTMLRoot } from 'hast'
-import { Archive, CalendarDays, FilePenLine, FolderClosed, Lightbulb, LockKeyhole, Waypoints } from 'lucide-react'
+import { Archive, CalendarDays, FilePenLine, FolderClosed, Link2, Lightbulb, LockKeyhole, Waypoints } from 'lucide-react'
 import { category, noteHref, type Heading, type Note } from '@/lib/wiki'
 
 import { Alert, AlertTitle, AlertDescription } from './ui/alert'
-import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Card, CardContent } from './ui/card'
 import { Checkbox } from './ui/checkbox'
@@ -103,9 +102,11 @@ function markEditableBlocks(active?: SourceRange) {
 
 export function NoteMetadata({ note }: { note: Note }) {
   const date = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(note.updated))
+  const links = new Set(note.links.map(link => link.path).filter(path => path && path !== note.path)).size
   return <div className="metadata">
-      <Badge variant="secondary" className="gap-1.5 text-sm font-normal"><FolderClosed/>{category(note)}</Badge>
-      <time dateTime={note.updated} title="最后修改日期"><CalendarDays/>{date}</time>
+      <span><FolderClosed/>{category(note)}</span>
+      <time dateTime={note.updated} title="最后修改日期"><CalendarDays/>{date.replaceAll('/', '.')}</time>
+      {links > 0 && <span><Link2/>{links} 条出链</span>}
       {note.readOnly && <span><LockKeyhole/>只读</span>}
     </div>
 }

@@ -479,7 +479,8 @@ const sidebarMenuButtonVariants = cva(
     variants: {
       variant: {
         default: "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-        tree: "relative rounded-full text-muted-foreground hover:bg-transparent focus-visible:ring-inset active:bg-transparent data-[active=true]:bg-transparent data-[state=open]:hover:bg-transparent",
+        section: "cut-corner gap-3 px-3 font-medium focus-visible:ring-inset data-[active=true]:bg-marker data-[active=true]:font-bold data-[active=true]:text-marker-foreground",
+        tree: "relative text-muted-foreground hover:bg-transparent focus-visible:ring-inset active:bg-transparent data-[active=true]:bg-transparent data-[active=true]:font-semibold data-[active=true]:text-marker-foreground data-[state=open]:hover:bg-transparent",
         outline:
           "bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_var(--sidebar-accent)]",
       },

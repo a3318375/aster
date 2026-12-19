@@ -22,6 +22,7 @@ licenses = {
     "web/dist/third-party-licenses.md": "frontend.md",
     "node_modules/@fontsource-variable/geist/LICENSE": "geist.txt",
     "node_modules/@fontsource-variable/noto-sans-sc/LICENSE": "noto-sans-sc.txt",
+    "node_modules/@fontsource-variable/saira/LICENSE": "saira.txt",
     "licenses/shadcn.txt": "shadcn.txt",
     "licenses/beui.txt": "beui.txt",
 }

@@ -11,13 +11,13 @@ import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, C
 import { fileName, isArchivePage, isReadOnlyPath, parentFolder, type Note, type TreeEntry } from '@/lib/wiki'
 
 const ScrollableSidebarContent = motion.create(SidebarContent)
-const slide = { type: 'spring', stiffness: 540, damping: 44, mass: 0.75 } as const
+const slide = { duration: .16, ease: [.16, 1, .3, 1] } as const
 
 function TreeButton({ hovered, isActive, ...props }: ComponentProps<typeof SidebarMenuButton> & { hovered: boolean }) {
   // Keep the moving backgrounds outside the button that clips long filenames.
   return <>
     {hovered && <motion.span aria-hidden="true" layoutId="hover" transition={slide} className="tree-indicator bg-sidebar-accent/55"/>}
-    {isActive && <motion.span aria-hidden="true" layoutId="selection" transition={slide} className="tree-indicator bg-sidebar-accent"/>}
+    {isActive && <motion.span aria-hidden="true" layoutId="selection" transition={slide} className="tree-indicator bg-marker"/>}
     <SidebarMenuButton {...props} isActive={isActive} variant="tree"/>
   </>
 }
@@ -105,7 +105,7 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
         return <SidebarMenuItem key={n.path}><TreeButton data-tree-kind="note" data-tree-path={n.path} hovered={highlighted === n.path} isActive={page === n.path}
           onPointerEnter={e => { if (e.pointerType !== 'touch') setHovered(n.path) }}
           aria-current={page === n.path ? 'page' : undefined} title={n.path} onClick={() => onNavigate(n.path)}>
-          <span aria-hidden="true" className="size-4 shrink-0"/><Icon/>
+          <Icon/>
           <span>{n.path === 'wiki/index.md' || n.path === 'wiki/log.md' ? n.title : fileName(n.path)}</span>
         </TreeButton></SidebarMenuItem>
       })}
@@ -115,17 +115,17 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
     if (expanded.size) setExpanded(new Set())
     else setExpanded(new Set(folders))
   }
-  return <Sidebar aria-label="知识库导航" className="top-12 h-[calc(100dvh-3rem)]">
-    <SidebarHeader className="flex-row items-center px-3 pt-4 pb-1">
-      <Button className="flex-1 justify-start" variant="outline" onClick={() => onNew()}><Plus/>新建笔记</Button>
+  return <Sidebar aria-label="知识库导航" className="top-(--bar-height) h-[calc(100dvh-var(--bar-height))]">
+    <SidebarHeader className="flex-row items-center px-4 pt-5 pb-3">
+      <Button className="new-note h-10 flex-1 justify-start text-base" onClick={() => onNew()}><Plus/>新建笔记</Button>
       <SidebarTrigger className="size-8 md:hidden" aria-label="收起目录" title="收起目录"/>
     </SidebarHeader>
     <ScrollableSidebarContent layoutScroll className="min-w-0 overflow-x-hidden overflow-y-auto">
-      <SidebarGroup className="px-3 py-0"><SidebarMenu>
-        <SidebarMenuItem><SidebarMenuButton isActive={archive} onClick={() => onNavigate('projects')}><Archive/>项目档案</SidebarMenuButton></SidebarMenuItem>
-        <SidebarMenuItem><SidebarMenuButton isActive={page === 'graph'} onClick={() => onNavigate('graph')}><Network/>知识星图</SidebarMenuButton></SidebarMenuItem>
+      <SidebarGroup className="px-4 py-0"><SidebarMenu>
+        <SidebarMenuItem><SidebarMenuButton variant="section" aria-current={archive ? 'page' : undefined} isActive={archive} onClick={() => onNavigate('projects')}><Archive/>项目档案</SidebarMenuButton></SidebarMenuItem>
+        <SidebarMenuItem><SidebarMenuButton variant="section" aria-current={page === 'graph' ? 'page' : undefined} isActive={page === 'graph'} onClick={() => onNavigate('graph')}><Network/>知识星图</SidebarMenuButton></SidebarMenuItem>
       </SidebarMenu></SidebarGroup>
-      <SidebarSeparator className="data-[orientation=horizontal]:w-auto"/>
+      <SidebarSeparator className="mx-4 mt-2 data-[orientation=horizontal]:w-auto"/>
       <ContextMenu onOpenChange={setMenuOpen}><ContextMenuTrigger asChild>
       <SidebarGroup className="flex-1 px-3 pt-0" onContextMenuCapture={event => targetAt(event.target)}
         onPointerDownCapture={event => { if (event.pointerType !== 'mouse' || event.button === 2) targetAt(event.target) }}
@@ -136,7 +136,7 @@ export function VaultSidebar({ notes, folders, reveal, page, onNavigate, onNew, 
           const rect = el.getBoundingClientRect()
           el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect.left + 12, clientY: rect.bottom }))
         }}>
-        <SidebarGroupLabel className="text-sm">文件目录</SidebarGroupLabel>
+        <SidebarGroupLabel className="mb-1 gap-2 text-sm font-semibold text-foreground">文件目录 <span className="field-label" lang="en">Files</span></SidebarGroupLabel>
         <SidebarGroupAction className="top-1.5 right-4" title={expanded.size ? '折叠所有目录' : '展开所有目录'} aria-label={expanded.size ? '折叠所有目录' : '展开所有目录'} onClick={toggleAll}>
           {expanded.size ? <ChevronsDownUp/> : <ChevronsUpDown/>}
         </SidebarGroupAction>
